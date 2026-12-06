@@ -1,0 +1,16 @@
+RoomScopeCredentials.h
+hotspot.key
+private/
+*private-profile*.json
+RoomScope-occupancy-*.json
+RoomScope-labeled-trials*.json
+*.webm
+Backups/
+room-settings.json
+build/
+*.bin
+*.elf
+*.map
+*.pyc
+__pycache__/
+.DS_Store

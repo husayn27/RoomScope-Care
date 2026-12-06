@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoomScope · Raspberry Pi</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0a1217;color:#e6f1ef;font:16px system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:clamp(16px,4vw,52px)}header,.bar,.metrics,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #35454c;padding-bottom:20px}h1{letter-spacing:-.055em;font-size:36px;margin:0}h2{font-size:18px;font-weight:600;margin:0}small,label,.meta{color:#a1b4bb}button{border:1px solid #455962;border-radius:7px;background:#1a2930;color:inherit;padding:10px 14px;font:inherit;cursor:pointer}button.primary{background:#a6efd0;color:#0b2d24;font-weight:650}button:disabled{opacity:.5;cursor:default}.mode{font:12px monospace;letter-spacing:.08em;color:#9de9c7}.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(245px,1fr);gap:16px;margin:18px 0}.panel{background:#101e24;border:1px solid #2e4149;border-radius:12px;padding:20px}.rail{display:grid;gap:16px}.bar{margin-bottom:14px}.metrics{border-top:1px solid #30434b;padding-top:12px}.metrics strong{display:block;font:22px monospace;margin-top:4px}.scope{width:100%;display:block}.thermal{width:min(100%,230px);aspect-ratio:1;margin:12px auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px}.thermal i{background:#21323b}.legend{height:5px;background:linear-gradient(90deg,#243958,#b84458,#ffdc99);border-radius:3px;margin:8px 0}p{color:#c0ced0;line-height:1.45}#message{min-height:1.5em}summary{cursor:pointer}details{margin-top:16px} @media(max-width:760px){.grid{grid-template-columns:1fr}.panel{padding:14px}.buttons{margin-top:8px}}
+input{width:5em;font:inherit;color:inherit;background:#14272e;border:1px solid #45616c;border-radius:4px;padding:5px}label{display:block;margin:8px 0}.board{max-width:640px;width:100%;aspect-ratio:1;display:block;margin:auto}.panel p{margin:.65em 0}
+</style>
+<main><header><h1>RoomScope · Pi diagnostics</h1><span class="mode" id="network">Connecting to Pi</span></header>
+<div class="grid"><section class="panel"><div class="bar"><h2>Room map</h2><span id="status" role="status"></span></div>
+<canvas id="map" width="640" height="640" class="board" aria-label="Plan view of the two radar ranges and estimated contact"></canvas>
+<small>Rings show each radar’s range. Shading shows where the ranges overlap. Two dots indicate two possible positions.</small></section>
+<div class="rail"><room-sensors id="sensors"></room-sensors><section class="panel"><h2>Station feeds</h2><p>A · top wall <strong id="A">—</strong></p><p>B · right wall <strong id="B">—</strong></p><p>C · bedside <strong id="C">—</strong></p></section>
+<section class="panel"><h2>Wi-Fi motion assistance</h2><p id="link">—</p><p id="note"></p><button id="quiet" disabled>Learn quiet reference</button></section>
+<section class="panel"><h2>Measured layout</h2><p>Measure offsets from the top-right corner.</p><form id="layout"><label>Width (m) <input id="w" type="number" step=".001" required></label><label>Depth (m) <input id="h" type="number" step=".001" required></label><label>B down right wall (m) <input id="a" type="number" step=".001" required></label><label>A left along top wall (m) <input id="b" type="number" step=".001" required></label><button>Save layout</button></form><small id="feedback" role="status"></small></section>
+</div></div></main><script src="/sensors.js"></script><script>
+const el=id=>document.getElementById(id),g=el('map').getContext('2d');
+let editable=false;
+function rangeOverlap(w,h,a,b,ranges,paint,bands=[.2,.2]){
+ const step=Math.max(w,h)/120;
+ let count=0;
+ for(let row=0;row*step<h;row++){
+  const y=(row+.5)*step;
+  for(let col=0;col*step<w;col++){
+   const x=(col+.5)*step;
+   if(x>w||y>h)continue;
+   const error=Math.max(Math.abs(Math.hypot(x,y-a)-ranges[0])/bands[0],Math.abs(Math.hypot(x-b,y)-ranges[1])/bands[1]);
+   if(error<=1){paint(x,y,step,error);count++}
+  }
+ }
+ return count
+}
+
+function draw(s){
+ const [w,h,a,b]=s.room,scale=540/Math.max(w,h);
+ const sx=x=>50+(w-x)*scale,sy=y=>50+y*scale;
+ g.clearRect(0,0,640,640);
+ g.strokeStyle='#68818a';g.strokeRect(sx(w),sy(0),w*scale,h*scale);
+ g.save();g.beginPath();g.rect(sx(w),sy(0),w*scale,h*scale);g.clip();
+ let cells=0;
+ if(s.paired)cells=rangeOverlap(w,h,a,b,s.ranges,(x,y,step,error)=>{
+  g.fillStyle='rgba(114,219,190,'+(.12+.25*(1-error))+')';
+  g.fillRect(sx(x+step/2),sy(y-step/2),step*scale,step*scale);
+ },s.bands);
+ s.ranges.forEach((r,i)=>{if(r===null)return;g.beginPath();g.strokeStyle=i?'#e9bf79':'#73d8d0';g.arc(sx(i?b:0),sy(i?0:a),r*scale,0,2*Math.PI);g.stroke()});
+ g.restore();g.fillStyle='#d4eae7';g.font='16px system-ui';g.fillText('B',sx(0)+8,sy(a)+5);g.fillText('A',sx(b)-5,sy(0)-9);
+ for(const [x,y] of (s.point?[s.point]:s.candidates)){g.beginPath();g.fillStyle=s.point?'#9debbf':'#eabb72';g.arc(sx(x),sy(y),8,0,2*Math.PI);g.fill()}
+ el('status').textContent=s.point?'Estimated contact':s.candidates.length===2?'Two possible positions':s.paired?(cells?'Approximate overlap':'Ranges disagree'):'Waiting for paired ranges';
+}
+async function refresh(){
+ try {
+  const response=await fetch('/api/state',{signal:AbortSignal.timeout(2500)});
+  if(!response.ok)throw Error();
+  const s=await response.json();draw(s);el("sensors").show({...s,vitals:null});
+  el('network').textContent='RASPBERRY PI · LIVE';el('B').textContent=s.statuses[0];el('A').textContent=s.statuses[1];
+  el('C').textContent=s.stationCOnline?'Receiving bedside packets':'Waiting for station C';
+  el('link').textContent=s.wifi+' · '+s.pairs+' packet pairs';el('note').textContent=s.note;
+  el('quiet').disabled=s.learning||s.wifi==='Unavailable';
+  if(!editable){['w','h','a','b'].forEach((id,i)=>el(id).value=s.room[i]);editable=true}
+ }catch{
+  el('sensors').show({});el('network').textContent='PI OFFLINE';el('status').textContent='Connection lost';g.clearRect(0,0,640,640);
+  for(const id of ['A','B','C','link','note'])el(id).textContent='—';
+  el('quiet').disabled=true;
+ }finally{setTimeout(refresh,200)}
+}
+async function save(path,body){
+ const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!response.ok)throw Error();
+}
+el('layout').onsubmit=async event=>{
+ event.preventDefault();
+ try{await save('room',['w','h','a','b'].map(id=>el(id).valueAsNumber));el('feedback').textContent='Layout saved on the Pi.'}
+ catch{el('feedback').textContent='Could not save. Check the room dimensions and connection.'}
+};
+el('quiet').onclick=async()=>{try{await save('quiet',{})}catch{el('feedback').textContent='Quiet reference unavailable. Check the receiver.'}};
+refresh();
+</script></html>

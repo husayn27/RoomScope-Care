@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>RoomScope profile transfer</title>
+<style>body{font:17px/1.5 system-ui;color:#173e3c;max-width:42rem;margin:8vh auto;padding:1rem}h1{font-size:2rem}button,input{font:inherit;margin:.3rem}output{display:block;padding:1rem 0}</style>
+<h1>RoomScope profile transfer</h1>
+<p>Export the active room’s saved model, recorded trials and calibration from the Chrome profile used for RoomScope. Import the file in the same browser and origin as the destination dashboard. Import requires a fresh destination room.</p>
+<button id="save">Export active room</button>
+<label>Restore a private profile <input id="load" type="file" accept=".json"></label>
+<output id="message" aria-live="polite"></output>
+<script src="../outputs/RoomScope-WiFi/room-plan.js"></script>
+<script>
+const calibrationKey='roomscope.right-top.calibration.v1';
+const dbName='RoomScope-ActivityLab-v1';
+const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+async function database(){
+  const req=indexedDB.open(dbName,1);
+  req.onupgradeneeded=()=>{for(const k of ['models','trials','drafts'])req.result.createObjectStore(k)};
+  return request(req);
+}
+async function exportRoom(db){
+  const tx=db.transaction('models'),models=tx.objectStore('models');
+  const [keys,values]=await Promise.all([request(models.getAllKeys()),request(models.getAll())]);
+  const rooms=keys.filter(k=>typeof k==='string');
+  const calibration=JSON.parse(localStorage.getItem(calibrationKey)||'null');
+  const installed=calibration?.installed || (calibration?.room && RoomPlan.legacy(calibration.room));
+  const layout=installed?RoomPlan.key(installed):rooms.length===1?rooms[0]:null;
+  if(!layout||!rooms.includes(layout))throw Error('No saved model for the active room in this browser origin.');
+  const trials=await request(db.transaction('trials').objectStore('trials').getAll());
+  const profile={schema:'roomscope-profile-1',layout,calibration,
+    frozen:localStorage.getItem('care-freeze:'+layout)==='true',
+    models:keys.map((key,i)=>({key,value:values[i]})).filter(x=>x.key===layout||Array.isArray(x.key)&&x.key[0]===layout),
+    trials:trials.filter(t=>t.layout===layout)};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(profile)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='RoomScope-private-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  return 'Exported '+profile.trials.length+' trials and '+profile.models.length+' model versions.';
+}
+async function importRoom(db,p){
+  if(p.schema!=='roomscope-profile-1'||typeof p.layout!=='string'||!p.models?.some(m=>m.key===p.layout&&m.value?.model)||
+    !p.models.every(m=>(m.key===p.layout||Array.isArray(m.key)&&m.key[0]===p.layout)&&m.value.layout===p.layout)||
+    !p.trials?.length||!p.trials.every(t=>t.layout===p.layout&&t.rows?.length===24))throw Error('Invalid RoomScope profile.');
+  if(p.calibration){const plan=p.calibration.installed||RoomPlan.legacy(p.calibration.room);
+    if(RoomPlan.error(plan)||RoomPlan.key(plan)!==p.layout)throw Error('Room layout does not match calibration.');}
+  const tx=db.transaction(['models','trials','drafts'],'readwrite');
+  const finished=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('The room already has data, or storage failed. Import canceled.'));});
+  const store=tx.objectStore('trials'),draft=tx.objectStore('drafts').get(p.layout);
+  draft.onsuccess=()=>{if(draft.result)tx.abort()};
+  const existing=store.getAll();
+  existing.onsuccess=()=>{if(existing.result.some(t=>t.layout===p.layout)){tx.abort();return}
+    for(const t of p.trials)store.add(t,[p.layout,t.round,t.label]);
+    for(const m of p.models)tx.objectStore('models').add(m.value,m.key);};
+  await finished;
+  if(p.calibration)localStorage.setItem(calibrationKey,JSON.stringify(p.calibration));
+  localStorage.setItem('care-freeze:'+p.layout,String(p.frozen));
+  return 'Restored the model and '+p.trials.length+' trials. Open the caregiver dashboard.';
+}
+async function run(fn){let db;try{db=await database();message.textContent=await fn(db)}catch(e){message.textContent=e.message}finally{db?.close()}}
+document.getElementById('save').onclick=()=>run(exportRoom);
+document.getElementById('load').onchange=e=>{const f=e.target.files[0];if(f)run(async db=>importRoom(db,JSON.parse(await f.text())))};
+</script></html>

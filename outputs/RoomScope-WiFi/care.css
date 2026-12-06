@@ -1,0 +1,35 @@
+[hidden]{display:none!important}
+body{background:#edf2ee;color:#183a39;font-family:"DM Sans",Inter,-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1390px;padding:20px clamp(16px,3.8vw,60px) 40px}
+#engineering{background:#101c23;color:#e4efec;border-radius:16px;padding:16px;margin-top:20px}
+room-care{display:block}room-care h1,room-care h2,room-care h3,room-care p{margin:0}
+room-care p,room-care small{line-height:1.45}room-care small,room-care label{color:#4a6562}room-care h1{font-size:clamp(30px,4vw,51px);letter-spacing:-.055em;font-weight:590}
+room-care h2{font-size:21px;letter-spacing:-.035em}room-care h3{font-size:17px;font-weight:600}
+.c-head,.c-heading,.c-line,.c-actions,.c-tabs,.c-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.c-head,.c-heading,.c-line{justify-content:space-between}.c-head{padding:4px 0 15px;border-bottom:1px solid #c7d3cd}
+.c-brand{font-size:20px;font-weight:700;letter-spacing:-.05em}.c-brand i{display:inline-block;width:15px;height:15px;background:#347768;border:4px double #eaf7e9;border-radius:50%;margin-right:6px}
+room-care button,room-care .c-link{cursor:pointer;border-radius:7px;font-size:14px;font-weight:570;background:#fff;color:#173f37;border:1px solid #b8c9c1;padding:9px 13px}
+room-care button:hover{background:#e3f0e8}room-care button:focus-visible,room-care input:focus-visible,room-care select:focus-visible{outline:3px solid #407e66;outline-offset:2px}
+room-care .c-primary,.c-tabs [aria-current=page]{background:#214d43;color:white;border-color:#214d43}.c-tabs{gap:4px}.c-tabs button{border-color:transparent;background:transparent}.c-tabs [aria-current=page]:hover,.c-primary:hover{background:#356451}
+.c-heading{margin:24px 0 18px}.c-status{font:12px ui-monospace,monospace;letter-spacing:.02em}.c-status:before{content:'';width:9px;height:9px;border-radius:50%;background:#8a9692}.c-status[data-live=true]:before{background:#357b55}
+.c-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:16px}
+.c-card{border:1px solid #cbd7cf;border-radius:15px;background:#fafcf9;padding:20px;min-width:0}
+.c-map{background:#112b2c;color:#e3efdf;display:flex;flex-direction:column}.c-map small{color:#bdcfca}.c-map canvas{display:block;width:min(100%,490px);height:auto;align-self:center}.c-map .c-line{align-items:baseline}
+.c-side{display:grid;gap:12px;align-content:start}.c-reading{display:block;font-size:clamp(22px,2.6vw,36px);font-weight:570;letter-spacing:-.045em;margin:5px 0}
+.c-duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.c-duo .c-card{padding:15px}.c-card .c-unit{font-size:13px;letter-spacing:0}
+.c-thermal{display:flex;align-items:center;gap:16px}.c-thermal canvas{width:78px;height:78px;border-radius:6px;background:#d4e0d8}
+.c-note{margin:10px 0!important}.c-setup{max-width:880px}.c-fields{display:flex;gap:14px;flex-wrap:wrap}.c-fields label{margin:5px 0;display:grid;gap:3px;font-size:14px}
+room-care input,room-care select{border:1px solid #a8bcb1;background:#fff;color:#153a31;font:inherit;border-radius:5px;padding:7px;width:8.5em}
+.c-row{display:grid;grid-template-columns:minmax(170px,1.2fr) 1fr 1fr;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #d9e3dd}
+.c-row label{font-size:13px;display:grid;gap:4px}.c-row select,.c-row input{width:100%}
+.c-eval{display:grid;gap:12px}.c-eval table{border-collapse:collapse;width:100%;margin:.7em 0;text-align:left;font-size:14px}.c-eval th,.c-eval td{border-bottom:1px solid #d4ded6;padding:7px}.c-eval th{color:#46615c}
+.c-setup .c-actions,.c-eval .c-actions{margin:12px 0 5px}.c-record{min-height:1em;margin-top:8px!important}
+@media(max-width:800px){.c-grid{grid-template-columns:1fr}.c-head{align-items:flex-start}.c-map canvas{width:min(100%,400px)}main{padding-inline:12px}.c-tabs button{padding:7px}.c-heading{margin:18px 0}.c-row{grid-template-columns:1fr 1fr}.c-row strong{grid-column:span 2}}
+
+.c-preview{width:min(340px,100%);display:block;background:#edf3ef;border-radius:8px;margin-top:12px}
+room-care p{color:#365750}
+room-care .c-setup + .c-setup{margin-top:14px}
+room-care [data-k=protocol]{width:auto;margin-left:8px}
+
+.c-occupancy{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#fff5dc;color:#503b17;border:1px solid #d8bc79;border-radius:14px;padding:16px 20px;margin:0 0 16px}
+.c-occupancy strong{font-size:1.15rem}.c-occupancy p{margin:4px 0 0}.c-occupancy[hidden]{display:none}
