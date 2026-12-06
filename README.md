@@ -12,7 +12,7 @@ RoomScope is a three-ESP32 room monitoring prototype. The working caregiver dash
 | Build the Pi application | Follow [PI-HANDOFF.md](PI-HANDOFF.md) for firmware builds, wireless bring-up, frame contracts and the remaining integration work. |
 | Review the experiments and limits | Read [RoomScope-validation.md](RoomScope-validation.md). These results come from one room. |
 
-The companion archive extracts into `private/`. Place it at the root of this checkout for the commands below. It contains the original room’s active model, previous model versions, training and visitor recordings, and demo clips. The file is shared separately because it contains room and physiological sensor data. A different room needs its own calibration and validation. Without the private profile, the USB dashboard can still connect and record a new training set.
+Download **RoomScope-Private-Handoff.zip** from the [Raspberry Pi handoff release](https://github.com/husayn27/RoomScope-Care/releases/tag/pi-handoff-v1). The companion archive extracts into `private/`. Place it at the root of this checkout for the commands below. It contains the original room’s active model, previous model versions, training and visitor recordings, and demo clips. The file is shared separately because it contains room and physiological sensor data. A different room needs its own calibration and validation. Without the private profile, the USB dashboard can still connect and record a new training set.
 
 ## Verify the checkout
 
