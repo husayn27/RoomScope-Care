@@ -150,13 +150,14 @@ class ActivityLab extends HTMLElement {
   }
   async finishCapture(){
     const d=this.capture;this.capture=null;
-    this.draft={label:d.label,round:d.round,rows:d.rows,startedAt:d.wallStart,layout:d.layout,bedsideMount:(typeof plan==='function' && plan().C.wall==='left' && plan().B.wall==='right' && plan().C.offset===plan().B.offset)?'left-opposite-B':'configured',pretraining:this.scoreNewRecording(d)};
+    this.draft={...(globalThis.roomPilot?.settings.study?globalThis.roomPilot.metadata():{}),label:d.label,round:d.round,rows:d.rows,startedAt:d.wallStart,layout:d.layout,bedsideMount:(typeof plan==='function' && plan().C.wall==='left' && plan().B.wall==='right' && plan().C.offset===plan().B.offset)?'left-opposite-B':'configured',pretraining:this.scoreNewRecording(d)};
     this.refresh();
     try{await this.write('drafts','put',this.draft,d.layout)}catch{this.ui.status.textContent='Draft held in memory. Confirm to save before closing.'}
   }
   update(now,A,B,C,w,layout,simulation,paused=false){
     if(!this.ui)return;
     if(paused){
+      this.partialStream=null;this.partial=null;
       this.buffer=[];this.quality=false;this.activityCheck=null;this.burst=null;this.ui.record.disabled=true;
       this.ui.state.textContent='Individual tracking paused';this.ui.prediction.textContent='Multiple people may be present';
       this.ui.evidence.textContent='';this.ui.why.textContent='Individual activity estimates paused.';return;
@@ -179,6 +180,21 @@ class ActivityLab extends HTMLElement {
     const input=hasBedsideObservation?{q,a:a?.radar,b:b?.radar,c:[c.presence,c.motion,c.heart,c.breath],w:wireless}:null;
     const times=[A.t,B.t,C.t],sync=Math.max(...times)-Math.min(...times)<=500;
     const fresh=!this.lastTicks||times.every((t,i)=>t!==this.lastTicks[i]);
+    this.partial=null;
+    const pilot=globalThis.roomPilot;
+    if((pilot?.settings.degraded||pilot?.settings.temporal||pilot?.settings.calibrated)&&!simulation){
+      const clips=(pilot.extra||[]).filter(t=>t.layout===layout);
+      const train=this.trials.filter(t=>t.layout===layout&&this.result?.rounds.includes(t.round)&&t.split!=='prospective');
+      if(this.partialSource!==this.trials||this.partialExtra!==pilot.extra||this.partialLayout!==layout||this.partialFrozen!==this.result){
+        this.partialSignature=Confidence.signature([...train,...clips]);this.partialModel=PartialFusion.train([...train,...clips]);this.partialSource=this.trials;this.partialExtra=pilot.extra;
+        this.partialLayout=layout;this.partialFrozen=this.result;this.partialStream=null;
+      }
+      this.partialStream??=new PartialFusion.Stream();
+      const rows=this.partialStream.update(now,{a:a?.radar,b:b?.radar,q,c:c?.online?[c.presence,c.motion,-1,-1]:null},
+        {a:A.t,b:B.t,q:B.t,c:C.t},layout);
+      if(rows.length===8&&(pilot.settings.calibrated||pilot.settings.temporal||!sync||!fresh||!this.engine.valid(input)||this.buffer.length<7||clips.length||this.result?.model.wifi&&wireless===null))
+        this.partial=PartialFusion.predict(this.partialModel,rows);
+    }else this.partialStream=null;
     const quality=!!(sync&&fresh&&this.engine.valid(input));const changed=this.quality!==quality;
     this.quality=quality;if(quality)this.lastTicks=times;
     this.inputStatus=Object.entries(status).filter(([key,on])=>key!=='wifi'&&!on).map(([key])=>key.toUpperCase()).join('/')||(!sync?'timing':!fresh?'next frame':!this.engine.valid(input)?'sensor values':'');
@@ -206,7 +222,8 @@ class ActivityLab extends HTMLElement {
     if(!this.result){u.prediction.textContent='Awaiting labeled training';u.why.textContent='The radar activity readout below is live. Posture estimates unlock after training.';return}
     if(!quality||this.buffer.length<8||this.result.layout!==layout){u.prediction.textContent='Estimate unavailable';u.why.textContent=this.result.layout!==layout?'Use the mounting layout used for training.':'Waiting for four continuous seconds of aligned data.';return}
     if(this.result.model.wifi && this.buffer.some(s=>s.w===null)){u.prediction.textContent="Estimate unavailable";u.why.textContent="This model used Wi-Fi during training. Waiting for a complete live link window.";return}
-    const prob=this.engine.predict(this.result.model,this.buffer),pred=this.engine.decision(prob);
+    const baseline=this.engine.predict(this.result.model,this.buffer);
+    const prob=globalThis.staffGuide?.adjust(this.result,this.buffer,baseline)??baseline,pred=this.engine.decision(prob);
     if(this.referenceModel!==this.result){
       const training=this.trials.filter(t=>t.layout===layout&&this.result.rounds.includes(t.round));
       this.reference=ActivityCheck.fit(ActivityCheck.examples(training,this.engine));
@@ -238,7 +255,8 @@ class ActivityLab extends HTMLElement {
   }
   async train(upgrade=false){
     if((this.frozen&&!upgrade)||this.worker||this.capture||this.draft||this.saving)return;
-    const complete=this.trials.filter(t=>this.trials.filter(o=>o.round===t.round).length===5 &&
+    const eligible=this.trials.filter(t=>t.split!=='prospective');
+    const complete=eligible.filter(t=>eligible.filter(o=>o.round===t.round).length===5 &&
       (!this.frozen || this.result?.rounds.includes(t.round)));
     if(complete.length<15)return;
     if(complete.some(t=>t.layout!==this.layout)){this.ui.training.textContent='Training requires trials from the same mounting layout.';return}

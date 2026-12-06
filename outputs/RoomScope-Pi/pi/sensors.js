@@ -68,12 +68,14 @@ class RoomSensors extends HTMLElement {
     this.image=this.rasterCtx.createImageData(64,64);
     // Camera at station B is mounted 90° clockwise. Three clockwise turns undo that roll.
     this.turn=3;
+    this.defaultMirror=this.hasAttribute('mirror-view');
+    this.mirrorView=this.defaultMirror;
     this.mode='surface';
     this.native=false;
     this.pick=null;
     for(const mode of ['surface','change']) this.ui[mode].onclick=()=>{this.mode=mode;this.draw()};
     this.ui.native.onclick=()=>{this.native=!this.native;this.draw()};
-    this.ui.turn.onclick=()=>{this.turn=(this.turn+1)%4;this.pick=null;this.draw()};
+    this.ui.turn.onclick=()=>this.rotate(1);
     this.ui.learn.onclick=()=>{this.capture=[];this.mode='surface';this.draw()};
     this.canvas.onpointerdown=e=>{
       const r=this.canvas.getBoundingClientRect();
@@ -90,10 +92,38 @@ class RoomSensors extends HTMLElement {
     };
     this.show({});
   }
+  useRoomOrientation(key){
+    const setting='roomscope.thermal.turn.v1:'+key;
+    if(setting===this.orientationKey)return;
+    this.orientationKey=setting;this.orientationWarning='';
+    this.mirrorKey='roomscope.thermal.mirror.v1:'+key;
+    let value=null, mirror=null;
+    try{value=localStorage.getItem(setting);mirror=localStorage.getItem(this.mirrorKey)}catch{}
+    this.mirrorView=mirror==='1'||(mirror!=='0'&&this.defaultMirror===true);
+    this.turn=['0','1','2','3'].includes(value)?Number(value):3;
+    this.pick=null;this.draw();
+  }
+  rotate(steps){
+    this.turn=(this.turn+steps)%4;this.pick=null;this.orientationWarning='';
+    if(this.orientationKey){
+      try{localStorage.setItem(this.orientationKey,String(this.turn))}
+      catch{this.orientationWarning=' · Applies only to this tab'}
+    }
+    this.draw();
+  }
+  toggleMirror(){
+    this.mirrorView=!this.mirrorView;
+    this.pick=null;this.orientationWarning='';
+    if(this.mirrorKey){
+      try{localStorage.setItem(this.mirrorKey,this.mirrorView?'1':'0')}
+      catch{this.orientationWarning=' · Applies only to this tab'}
+    }
+    this.draw();
+  }
   at(i){
     let x=i%8,y=Math.floor(i/8);
     for(let k=0;k<this.turn;k++) [x,y]=[7-y,x];
-    return [x,y];
+    return [this.mirrorView?7-x:x,y];
   }
   show(s){
     const ui=this.ui,v=s.vitals;
@@ -113,9 +143,11 @@ class RoomSensors extends HTMLElement {
     if(boot!=null)this.heartBoot=boot;
     const report=v?.sample??s.heartReport??v;
     const at=s.heartReceivedAt??now;
-    const reason=!v?'Waiting for station C':!v.online?(v.stage||'Sensor offline'):v.mode===1?'Paused in fall mode':
+    const reason=!v?'Waiting for station C':!v.online?(v.stage||'Sensor offline'):v.mode===1?'Bedside mode inactive':
       v.mode!==2?'Waiting for sleep mode':v.presence===0?'No bedside presence':v.motion===2?'Movement detected':
       !stable?'Acquiring a still target':'Waiting for sensor estimate';
+    this.bedsideStable=Boolean(stable);
+    this.bedsideReason=reason;
     const freshRates={};
     for(const [key,current,out,ageOut,unit] of [
       ['heart',currentHeart,ui.hr,ui.heartAge,'bpm'],['breath',value(v?.breath,10,25),ui.br,ui.breathAge,'/min']
@@ -161,7 +193,7 @@ class RoomSensors extends HTMLElement {
         else if(!v.rxBytes) status='Waiting for first byte from C1001';
         else status='Waiting for a valid C1001 frame';
       }
-      else if(v.mode===1) status='Overhead fall mode · bedside vitals paused';
+      else if(v.mode===1) status='Bedside mode inactive · vitals paused';
       else if(v.mode!==2) status='Waiting for C1001 sleep mode';
       else if(v.presence===0) status='C1001 sees no person · aim it at the chest';
       else if(v.motion===2) status='C1001 detects movement · hold still';

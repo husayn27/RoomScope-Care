@@ -12,15 +12,12 @@ input{width:5em;font:inherit;color:inherit;background:#14272e;border:1px solid #
 <div class="rail"><section class="panel"><h2>Room activity</h2>
 <p><strong id="observedActivity">Waiting for radar</strong></p><small id="activityEvidence"></small>
 <p>Bedside sleep estimate · <strong id="sleepState">Awaiting station C</strong></p>
-<p>Fall monitor · <strong id="fallState">Awaiting station C</strong></p>
-<details><summary>Station C test modes</summary>
-<p id="modeInfo"></p><label>Overhead mounting height (cm) <input id="mountHeight" type="number" min="1" max="65535" step="1"></label>
-<button id="fallMode" disabled>Start overhead fall mode</button> <button id="sleepMode" disabled>Use bedside sleep mode</button>
-<small id="modeMessage" role="status"></small></details></section><room-sensors id="sensors"></room-sensors><section class="panel"><h2>Bedside coverage check</h2><p>Test one position at a time. Face the sensor toward your chest and breathe normally. Each check counts fresh readings over 30 seconds.</p><p id="chestDistance"></p><button id="bedCheck">Check bed</button> <button id="chairCheck">Check chair</button><p id="mountStatus" role="status"></p><small id="mountResults"></small></section><section class="panel"><h2>Stations</h2><p><button id="A">Connect A</button> <span id="sa"></span></p><p><button id="B">Connect B</button> <span id="sb"></span></p><p><button id="C">Connect C</button> <span id="sc">Heart sensor · offline</span></p><p id="pairmsg"></p><small id="radarHealth"></small><button id="swap" hidden>Swap A and B on map</button> <button id="demo">Try simulated walk</button></section>
+<details><summary>Bedside mode</summary><button id="sleepMode" disabled>Use bedside sleep mode</button>
+<small id="modeMessage" role="status"></small></details></section><room-sensors id="sensors" mirror-view></room-sensors><section class="panel"><h2>Bedside coverage check</h2><p>Test one position at a time. Face the sensor toward your chest and breathe normally. Each check counts fresh readings over 30 seconds.</p><p id="chestDistance"></p><button id="bedCheck">Check bed</button> <button id="chairCheck">Check chair</button><p id="mountStatus" role="status"></p><small id="mountResults"></small></section><section class="panel"><h2>Stations</h2><p><button id="A">Connect A</button> <span id="sa"></span></p><p><button id="B">Connect B</button> <span id="sb"></span></p><p><button id="C">Connect C</button> <span id="sc">Heart sensor · offline</span></p><p id="pairmsg"></p><small id="radarHealth"></small><button id="swap" hidden>Swap A and B on map</button> <button id="demo">Try simulated walk</button></section>
 <section class="panel"><h2>Wi-Fi link</h2><p id="linkstate"></p><small id="linkdetail"></small><p><label><input type="checkbox" id="assist" style="width:auto" checked> Use Wi-Fi motion assistance</label></p><button id="quiet">Learn quiet link</button><p id="linknote">Stand still for the reference. The white circle shows the radar-only estimate.</p><p id="effect" aria-live="off"></p><button id="trial">Compare at room center</button> <button id="download" disabled>Save trial CSV</button><p id="result" role="status"></p></section><section class="panel"><h2>Automatic tuning</h2><p id="tuning">Waiting for live returns.</p><details><summary>Optional reference-point calibration</summary><p id="calmsg">Verify the wall assignments first. Capture the room center, then a second marked spot. Each capture gives you 7 seconds to get into place.</p><button id="capture">Capture room center</button> <button id="cancelGuide" hidden>Cancel</button> <button id="clearBias" hidden>Clear corrections</button></details></section>
 <section hidden class="panel"><h2>Measured layout</h2><p><span id="mounts"></span> Measure offsets along each wall from the top-right corner.</p>
 <label>Width along top wall (m) <input id="w" type="number" value="3.04" step=".001"></label><label>Depth along right wall (m) <input id="h" type="number" value="2.438" step=".001"></label><label>Right wall offset (m) <input id="ay" type="number" value="2.02" step=".001"></label><label>Top wall offset (m) <input id="bx" type="number" value="1.22" step=".001"></label></section></div></div></div></main>
-<script src="room-plan.js"></script><script src="occupancy.js"></script><script src="care.js"></script><script src="measurement.js"></script><script src="fusion-model.js"></script><script src="activity-check.js"></script><script src="fusion-panel.js"></script><script src="../RoomScope-Pi/pi/sensors.js"></script>
+<script src="room-plan.js"></script><script src="coverage.js"></script><script src="coverage-panel.js"></script><script src="occupancy.js"></script><script src="safety.js"></script><script src="alerts.js"></script><script src="confidence.js"></script><script src="temporal.js"></script><script src="partial.js"></script><script src="staff-calibration.js"></script><script src="staff-guide.js"></script><script src="pilot-vitals.js"></script><script src="local-doorway.js"></script><script src="descent-watch.js"></script><script src="tracking-check.js"></script><script src="safety-panel.js"></script><script src="care.js"></script><script src="measurement.js"></script><script src="fusion-model.js"></script><script src="activity-check.js"></script><script src="fusion-panel.js"></script><script src="../RoomScope-Pi/pi/sensors.js"></script>
 <script>
 const el=id=>document.getElementById(id), g=el('map').getContext('2d');
 const devices=['A','B'].map(id=>({id,port:null,reader:null,t:-Infinity,recent:[],d:null,status:'Offline'}));
@@ -32,7 +29,7 @@ function retryPort(port){
  if(streams.get(port)?.error && !streams.get(port).reader)streams.delete(port);
  return listen(port);
 }
-navigator.serial?.addEventListener('connect',e=>{
+if(location.pathname!=='/station')navigator.serial?.addEventListener('connect',e=>{
  const port=e.target;
  if(port?.getInfo?.().usbVendorId===0x10c4)retryPort(port);
 });
@@ -62,6 +59,7 @@ const plan=()=>installed||RoomPlan.legacy(layout(),swapped);
 const stationPoint=id=>RoomPlan.point(plan(),id);
 const pairPoints=()=>[stationPoint(swapped?"B":"A"),stationPoint(swapped?"A":"B")];
 const profileKey=()=>RoomPlan.key(plan(),swapped);
+const activityLayout=()=>globalThis.staffGuide?.modelKey() || (globalThis.roomPilot?.resolveLayout(plan(),profileKey(),el('sensors').turn)??profileKey());
 let correction=[0,0], guide=null, recording=null;
 function saveRoom(){
  try{localStorage.setItem(settingsKey,JSON.stringify({room:layout(),installed,correction}));return true}catch{return false}
@@ -75,7 +73,11 @@ try{
  }
 }catch{}
 function installPlan(p){
+ if(globalThis.staffGuide?.run)return 'Finish or cancel calibration before changing dimensions.';
+ if(globalThis.roomPilot?.settings.layoutLock)return 'Layout locked in experimental settings.';
  const issue=RoomPlan.error(p);if(issue)return issue;
+ const settings=globalThis.roomPilot?.settings;
+ if(settings?.requireRadarRange&&!RoomCoverage.room(p,settings.radarCap).rangeFits)return 'Layout exceeds the dual radar range at a room corner. Move the stations or disable the whole-room range requirement to monitor a smaller area.';
  const lab=el('lab');
  if(lab.worker||lab.capture||lab.draft||mountCheck||floorCheck||guide||trial)return 'Finish or cancel the current trial before changing the room.';
  if(RoomPlan.key(p,swapped)===profileKey())return '';
@@ -295,17 +297,18 @@ el('download').onclick=()=>{
  a.href=url;a.download='roomscope-center-comparison.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 };
 
-function receive(st,f){
+function receive(st,f,now=performance.now()){
  if(f.station!=='roomscope1')return;
  const id=reportedId(f);
  if(id && id!==st.id){st.status='Board identifies as '+id+' · reconnect';st.t=-Infinity;st.d=null;return}
  if(st===heartStation){
   if(f.id!=='C'||typeof f.vitals?.online!=='boolean'){st.status='Select the dedicated heart board';st.t=-Infinity;return}
-  dedicatedHeart=true;st.sensorFrame=f;st.t=performance.now();st.status='Heart sensor connected';return
+  if(st.sensorFrame?.boot!==f.boot || !f.vitals.online || f.vitals.mode!==2 ||
+     f.vitals.presence!==1 || f.vitals.motion!==1)clearBedsideEvidence();
+  dedicatedHeart=true;st.sensorFrame=f;st.t=now;st.status='Heart sensor connected';return
  }
  if(f.id==='C'){st.status='Connect this board using Connect C';st.t=-Infinity;return}
  const r=f.radar;if(r!==null&&(!Array.isArray(r)||r.length!==3||!r.every(Number.isInteger)||r[0]<0||r[0]>3))return;
- const now=performance.now();
  if(st.id==='B'){
   const a=devices[0],q=f.thermal?.qC,key=profileKey();
   if(!st.burst||st.burstLayout!==key||st.sensorFrame?.boot!==f.boot||a.sensorFrame?.boot!==st.burstAnchorBoot||
@@ -441,37 +444,33 @@ function displayActivity(frames,v){
  const [activity,evidence]=activitySummary(frames,v);
  el('observedActivity').textContent=activity;el('activityEvidence').textContent=evidence;
  const supported=v?.activityVersion===1;
- let sleep='Awaiting station C',fall=sleep;
+ let sleep='Awaiting station C';
  if(v){
-   if(!v.online){sleep=fall=v.stage||'Sensor starting'}
+   if(!v.online){sleep=v.stage||'Sensor starting'}
    else if(v.mode===2){
-     fall='Off in sleep mode';
      if(!supported)sleep='Station C firmware update needed';
      else if(v.bed===0)sleep='Out of bed';
      else if(v.bed!==1 || v.presence!==1)sleep='Waiting for bed presence';
      else sleep=['Deep sleep','Light sleep','Awake'][v.sleep]||'In bed · awaiting estimate';
    }else if(v.mode===1){
-     sleep='Off in fall mode';fall=v.fall===1?'Sensor reports a fall':v.fall===0?'No fall reported':'Waiting for fall status';
+     sleep='Bedside mode inactive';
    }
  }
- el('sleepState').textContent=sleep;el('fallState').textContent=fall;
- el('modeInfo').textContent=supported?'Sleep mode uses the bedside position. For fall mode, mount C overhead facing down and enter its measured height. Switching pauses bedside vitals.':'Install the station C activity update to read sleep stages or select overhead fall mode.';
- el('fallMode').disabled=!supported||!el('mountHeight').value||!el('mountHeight').validity.valid||!heartStation.port;
+ el('sleepState').textContent=sleep;
  el('sleepMode').disabled=!supported||v.mode===2||!heartStation.port;
 }
-async function requestActivityMode(fall){
- const st=heartStation, v=st.sensorFrame?.vitals, height=el('mountHeight').valueAsNumber;
+async function requestBedsideMode(){
+ const st=heartStation, v=st.sensorFrame?.vitals;
  if(!st.port?.writable || v?.activityVersion!==1 || performance.now()-st.t>1200)return;
- if(fall && !(Number.isInteger(height)&&height>=1&&height<=65535))return;
  let writer;
  try{
    writer=st.port.writable.getWriter();
-   await writer.write(new TextEncoder().encode(fall?'FALL '+height+'\n':'SLEEP\n'));
+   await writer.write(new TextEncoder().encode('SLEEP\n'));
    el('modeMessage').textContent='Request sent. The monitor above shows the mode reported by C.';
  }catch(e){el('modeMessage').textContent='USB command failed · '+e.message}
  finally{writer?.releaseLock()}
 }
-el('fallMode').onclick=()=>requestActivityMode(true);el('sleepMode').onclick=()=>requestActivityMode(false);
+el('sleepMode').onclick=requestBedsideMode;
 let floorCheck=null,markNote='';
 function beginFloorCheck(){
  const [w,h]=layout(),x=el('markX').value===''?w/2:el('markX').valueAsNumber,
@@ -532,10 +531,14 @@ function tickMount(now,v){
 const occupancyKey='roomscope.care.occupancy.v1';
 const occupancy=new RoomOccupancy.Guard();
 try{occupancy.setPaused(localStorage.getItem(occupancyKey)==='paused')}catch{}
-let occupancyLastA,occupancyLastB,occupancyProfile,occupancyTrials,occupancyLayout,occupancyTurn;
-let bedsideEvidenceAt=-Infinity;
+let occupancyLastA,occupancyLastB,occupancyProfile,occupancyTrials,staffOccupancySource,occupancyLayout,occupancyTurn;
+let singleEvidenceAt=-Infinity;
+let bedsideEvidenceAt=-Infinity, bedsideSince=null;
+function clearBedsideEvidence(){
+ bedsideEvidenceAt=-Infinity;bedsideSince=null;
+}
 function occupancyTransition(paused){
- bedsideEvidenceAt=-Infinity;
+ clearBedsideEvidence();
  try{localStorage.setItem(occupancyKey,paused?'paused':'clear')}catch{}
  clearTracks();
  for(const d of devices){d.trace=[];d.recent=[];d.rangeTimes=[];d.d=null;d.burst=[]}
@@ -547,15 +550,23 @@ function occupancyTransition(paused){
  if(el('care').probe)el('care').endProbe('Check stopped. One person is required.');
 }
 function observeOccupancy(now){
- if(demo){bedsideEvidenceAt=-Infinity;occupancy.resetHistory();return}
+ if(demo){clearBedsideEvidence();occupancy.resetHistory();return}
  const [a,b]=devices, key=profileKey(),lab=el('lab'),turn=el('sensors').turn;
- const trials=lab.profile===key?lab.trials:null;
- if(key!==occupancyLayout || turn!==occupancyTurn || occupancyTrials!==trials || !occupancyProfile){
-   bedsideEvidenceAt=-Infinity;occupancy.resetHistory();occupancyLayout=key;occupancyTurn=turn;occupancyTrials=trials;
-   occupancyProfile=RoomOccupancy.fit(trials||[]);
+ const trials=lab.profile===activityLayout()?lab.trials:null;
+ const staff=globalThis.staffGuide?.agrees(lab.result)?globalThis.staffGuide.profile:null;
+ if(staffOccupancySource!==staff || key!==occupancyLayout || turn!==occupancyTurn || occupancyTrials!==trials || !occupancyProfile){
+   clearBedsideEvidence();occupancy.resetHistory();occupancyLayout=key;occupancyTurn=turn;occupancyTrials=trials;
+   occupancyProfile=RoomOccupancy.fit((trials||[]).filter(t=>t.split!=='prospective'));
+   staffOccupancySource=staff;if(staff?.background)occupancyProfile.background=staff.background;
  }
  const recent=st=>st.port&&now-st.t<=750;
- if(!recent(a)||!recent(b)||Math.abs(a.t-b.t)>400){bedsideEvidenceAt=-Infinity;occupancy.observe(now,null);return}
+ if(!recent(a)||!recent(b)){clearBedsideEvidence();occupancy.observe(now,null);return}
+ if(Math.abs(a.t-b.t)>400){
+   // An asynchronous arrival cannot renew the previous paired observation.
+   // Its original 750 ms expiry still applies. Movement invalidates it at once.
+   if([a,b].some(st=>st.sensorFrame?.radar?.[0]!==2))clearBedsideEvidence();
+   occupancy.observe(now,null);return;
+ }
  if(a.t===occupancyLastA||b.t===occupancyLastB)return;
  occupancyLastA=a.t;occupancyLastB=b.t;
  const v=recent(heartStation)?heartStation.sensorFrame?.vitals:null;
@@ -563,7 +574,12 @@ function observeOccupancy(now){
    distanceToC:RoomPlan.error(plan())?null:['A','B'].map(id=>RoomPlan.distance(stationPoint(id),stationPoint('C'))),
    c:v?.online&&v.mode===2?{presence:v.presence,motion:v.motion,hasRate:(v.heart>=60&&v.heart<=100)||(v.breath>=10&&v.breath<=25)}:null,wifiMotion:linkState(now)==='motion'};
  const ev=RoomOccupancy.evidence(row,occupancyProfile,turn),before=occupancy.paused;
- bedsideEvidenceAt=occupancyProfile.background && ev.single && !ev.farMotion && ev.bedsideStill ? Math.min(a.t,b.t,heartStation.t) : -Infinity;
+ if(occupancyProfile.background && ev.single && !ev.farMotion && ev.bedsideStill){
+   const at=Math.max(a.t,b.t,heartStation.t);
+   if(bedsideSince===null || at-bedsideEvidenceAt>750)bedsideSince=at;
+   bedsideEvidenceAt=Math.min(a.t,b.t,heartStation.t);
+ }else clearBedsideEvidence();
+ singleEvidenceAt=ev.single?Math.min(a.t,b.t):-Infinity;
  occupancy.observe(now,ev);
  if(before!==occupancy.paused)occupancyTransition(occupancy.paused);
  el('care').occupancySample?.(now,row,ev,occupancy.paused);
@@ -588,7 +604,7 @@ function render(){
  const heartBoard=(dedicatedHeart||heartStation.port)?heartStation:devices.find(st=>bedside && st.sensorFrame===bedside);
  const heartFrame=heartBoard===heartStation?(cFresh?heartBoard.sensorFrame:null):bedside;
  el('lab').thermalTurn=el('sensors').turn;
- el('lab').update(performance.now(),devices[0],devices[1],heartStation,linkSample,profileKey(),demo,paused);
+ el('lab').update(performance.now(),devices[0],devices[1],heartStation,linkSample,activityLayout(),demo,paused);
  tickMount(performance.now(),!paused&&cFresh?heartStation.sensorFrame?.vitals:null);
  displayActivity(paused?[]:liveFrames,paused?null:heartFrame?.vitals);
  el('sensors').show({thermal:corner?.thermal,boot:corner?.boot,seq:corner?.seq,corner:!!corner,
@@ -710,11 +726,29 @@ function runLiveComparison(){
  }
 }
 el('care').init(plan(),installPlan);
+const pilot=globalThis.roomPilot=new SafetyPanel(el('care'));
+const staffGuide=globalThis.staffGuide=new StaffGuide(el('care'),()=>({
+ now:performance.now(),key:profileKey(),turn:el('sensors').turn,plan:plan(),lab:el('lab'),
+ stations,paused:occupancy.paused,demo,background:occupancyProfile?.background
+}));
 function careTick(){
+ el('sensors').useRoomOrientation(profileKey());
+ staffGuide.tick();
  runLiveComparison();
+ for(const id of fieldIds)el(id).disabled=!!pilot.settings.layoutLock;
  const now=performance.now();
- el('care').update({demo,now,bedsideConfirmed:now-bedsideEvidenceAt<=750,empty:!demo&&occupancy.emptyAt(now),paused:occupancy.paused&&!demo,plan:plan(),stations:stations.map(st=>!!st.port&&now-st.t<=1200),lab:el('lab'),sensors:el('sensors')});
- if(!el('care').research)document.title='RoomScope Care · '+el('care').ui.activity.textContent;
+ el('care').update({demo,now,bedsideSince,radarsStill:devices.every(st=>st.port && now-st.t<=750 && st.sensorFrame?.radar?.[0]===2),bedsideConfirmed:now-bedsideEvidenceAt<=750,empty:!demo&&occupancy.emptyAt(now),paused:occupancy.paused&&!demo,plan:plan(),stations:stations.map(st=>!!st.port&&now-st.t<=1200),lab:el('lab'),sensors:el('sensors')});
+ pilot.tick({now,demo,bedsideSince,single:now-singleEvidenceAt<=750,stations,plan:plan(),background:occupancyProfile?.background,turn:el('sensors').turn,lab:el('lab'),empty:occupancy.emptyAt(now),paused:occupancy.paused,bedside:now-bedsideEvidenceAt<=750});
+ if(el('care').recorder?.state==='recording'&&!el('care').replay)el('care').drawVideo();
+ if(location.hash==='#check-bedside'){
+   const c=heartStation.sensorFrame?.vitals,live=stations.filter(st=>st.port&&now-st.t<=1200).length;
+   const status=!heartStation.port||now-heartStation.t>1200?'C offline':!Number.isInteger(c?.heartRaw)?'Legacy C telemetry':!c.online?'Pilot loaded · waiting for C1001':'Raw firmware confirmed · C1001 responding';
+   document.title=live+'/3 stations · '+status;
+ }else if(!el('care').research)document.title='RoomScope Care · '+el('care').ui.activity.textContent;
 }
-setInterval(careTick,160);careTick();resumePair();
+setInterval(careTick,160);careTick();
+if(location.pathname==='/station'){
+ const transport=document.createElement('script');
+ transport.src='/wireless.js';document.head.append(transport);
+}else resumePair();
 </script></html>

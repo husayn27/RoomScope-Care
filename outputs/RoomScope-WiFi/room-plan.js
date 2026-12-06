@@ -1,6 +1,15 @@
 // Floor coordinates in metres left and down from the top-right corner.
 const RoomPlan=(()=>{
   const ids=['A','B','C'],walls=['top','right','bottom','left'];
+  const kits={
+    A:{name:'Room radar',parts:'ESP32 with one LD2410C radar',aim:'Point the radar into the room across the usual walking path.'},
+    B:{name:'Thermal camera and room radar',parts:'ESP32 with the square AMG8833 thermal camera and a second LD2410C radar',aim:'Face both sensors into the room. Give the camera a clear view of the chair and the side of the bed.'},
+    C:{name:'Bedside breathing and heart sensor',parts:'ESP32 with one C1001 radar',aim:'Aim the radar at the chest in the usual resting position on the bed. Check the chair separately if it also needs bedside coverage.'}
+  };
+  function mountMeasurement(wall){
+    if(wall==='top'||wall==='bottom')return {corner:wall+'-right',direction:'left',axis:'width'};
+    return {corner:'top-'+wall,direction:'down',axis:'depth'};
+  }
   function legacy([width,depth,right,top],swapped=true){
     return {width,depth,A:{wall:swapped?'top':'right',offset:swapped?top:right},
       B:{wall:swapped?'right':'top',offset:swapped?right:top},C:{wall:'left',offset:right}};
@@ -26,6 +35,27 @@ const RoomPlan=(()=>{
       return JSON.stringify([swapped,p.width,p.depth,first.offset,second.offset]);
     return JSON.stringify(['room-v2',p.width,p.depth,...ids.flatMap(id=>[p[id].wall,p[id].offset])]);
   }
-  return {ids,walls,legacy,point,distance,error,key};
+  // Classify all plausible floor cells, including range uncertainty and ambiguous intersections.
+  function bedZone(plan,bed,ranges){
+    if(error(plan)||!bed||!['x','y','width','depth'].every(k=>Number.isFinite(bed[k]))||
+       bed.x<0||bed.y<0||bed.width<=0||bed.depth<=0||bed.x+bed.width>plan.width||bed.y+bed.depth>plan.depth||
+       !ranges.every(d=>Number.isFinite(d)&&d>0))return 'unknown';
+    const step=Math.max(.1,plan.width/60,plan.depth/60),anchors=ids.slice(0,2).map(id=>point(plan,id));
+    let inside=false,outside=false;
+    for(let x=0;x<=plan.width;x+=step)for(let y=0;y<=plan.depth;y+=step){
+      if(anchors.some((a,i)=>Math.abs(distance(a,[x,y])-ranges[i])>.25+step/2))continue;
+      if(x>=bed.x&&x<=bed.x+bed.width&&y>=bed.y&&y<=bed.y+bed.depth)inside=true;
+      else outside=true;
+      if(inside&&outside)return 'unknown';
+    }
+    return inside?'bed':outside?'outside':'unknown';
+  }
+  function drift(reference,p){
+    if(error(reference)||error(p))return Infinity;
+    if(ids.some(id=>reference[id].wall!==p[id].wall))return Infinity;
+    return Math.max(Math.abs(reference.width-p.width),Math.abs(reference.depth-p.depth),
+      ...ids.map(id=>distance(point(reference,id),point(p,id))));
+  }
+  return {drift,ids,walls,kits,mountMeasurement,legacy,point,distance,error,key,bedZone};
 })();
 if(typeof module!=='undefined')module.exports=RoomPlan;

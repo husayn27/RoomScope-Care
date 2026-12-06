@@ -33,3 +33,27 @@ room-care [data-k=protocol]{width:auto;margin-left:8px}
 
 .c-occupancy{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;background:#fff5dc;color:#503b17;border:1px solid #d8bc79;border-radius:14px;padding:16px 20px;margin:0 0 16px}
 .c-occupancy strong{font-size:1.15rem}.c-occupancy p{margin:4px 0 0}.c-occupancy[hidden]{display:none}
+
+room-care .staff-guide{max-width:880px;margin:16px 0 32px}
+.staff-guide header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 14px;margin:0;border:0}
+.staff-guide .staff-cue{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#163936;color:#fff;border-radius:12px;padding:clamp(18px,3vw,34px)}
+room-care .staff-cue h3{font-size:clamp(28px,4vw,50px);letter-spacing:-.04em;color:#fff;line-height:1.12;margin:6px 0}
+room-care .staff-cue p,room-care .staff-cue small{color:#d4e7df;max-width:52ch}
+.staff-cue strong{font-size:clamp(32px,5vw,65px);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
+.staff-guide progress{display:block;accent-color:#266f57;width:100%;height:9px;margin:0 0 14px}
+.staff-guide .c-actions{margin:10px 0;gap:8px}.staff-guide button{min-height:44px}
+.staff-guide .staff-audio{display:inline-flex;align-items:center;gap:8px;margin-top:10px}
+.staff-guide .staff-audio input{width:18px;height:18px}
+.staff-guide [data-ports] button{margin:0 8px 4px 0}
+@media(max-width:540px){.staff-guide .staff-cue{align-items:flex-start;flex-direction:column}.staff-cue strong:empty{display:none}}
+
+.c-placement{border-top:1px solid #d3dfd6;margin:18px 0 8px;padding-top:18px}
+.c-placement>p{margin:6px 0 15px}
+.c-install{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(190px,1fr);gap:18px;align-items:start}
+.c-mounts{display:grid;gap:12px}.c-mount{margin:0;border:1px solid #c7d7cd;border-radius:10px;padding:8px 14px 12px;min-width:0}
+.c-mount legend{padding:0 5px;font-weight:650}.c-mount legend b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#f0ca80;color:#15302c}
+.c-mount[data-mount=B] legend b{background:#75d9c9}.c-mount[data-mount=C] legend b{background:#b4c6f3}
+.c-mount small{display:block}.c-mount p{margin:5px 0}.c-mount .c-fields{gap:8px 12px}.c-mount select{width:auto;min-width:6em}
+.c-mount .c-mount-direction{font-size:.88em;color:#34564c;margin-bottom:0}
+.c-install-map{position:sticky;top:16px}.c-install-map canvas{width:100%;height:auto;margin-top:8px}.c-install-map [role=status]{font-size:.9em}
+@media(max-width:720px){.c-install{grid-template-columns:1fr}.c-install-map{position:static;grid-row:1}.c-install-map canvas{max-width:380px}}

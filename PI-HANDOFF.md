@@ -1,8 +1,14 @@
 # Raspberry Pi 5 handoff
 
-## What works today
+The private deployment kit now includes a Pi-hosted caregiver runtime and phone viewer. Start with [PI-QUICKSTART.md](PI-QUICKSTART.md). The sections below describe the earlier diagnostics starter and its data contract.
 
-The full caregiver UI and visitor state machine run in the USB Chrome dashboard. The Pi starter receives UDP packets from all three roles, provides a phone-accessible diagnostics page and exposes fresh raw frames for the new application. A Node process can load the same frozen model used by Chrome. The upgraded source and replay checks have been exercised on a development Mac. The physical Pi, hotspot, and the new wireless C firmware still need a hardware acceptance run.
+## Standard-room deployment
+
+For the Pi application, keep the unit’s reference layout and frozen activity model separate from each room’s measured offsets, thermal background and coverage checks. The installer starts from the reference, confirms station walls and camera orientation, checks two radar marks and verifies the bed and chair. Reuse the model for a matching room after commissioning. The first replication trial should use a second room of the same type, keeping its check recordings out of training.
+
+## Original diagnostics starter
+
+The full caregiver UI and visitor state machine run in the USB Chrome dashboard. The Pi starter receives UDP packets from all three roles, provides a phone-accessible diagnostics page and exposes fresh raw frames for the new application. A Node process can load the same frozen model used by Chrome. The upgraded source and replay checks have been exercised on a development Mac. The deployed Pi 5 has since received all three wireless feeds and completed a full inference window. See the deployment observations in the validation log.
 
 ## Hardware and station identities
 
@@ -29,7 +35,7 @@ Run the snippet with Bash or Zsh. Set the same private `SENSING_KEY` in all thre
 ```sh
 bash tools/build-firmware.sh A
 bash tools/build-firmware.sh B
-bash tools/build-firmware.sh C
+ROOMSCOPE_RAW_VITALS=1 bash tools/build-firmware.sh C
 arduino-cli board list
 ```
 
@@ -69,7 +75,7 @@ Join **RoomScope-Pi** on the phone and open **http://10.42.0.1:8780**. Replace `
 | A/B Wi-Fi | `link.role` is tx/rx. B supplies CSI `change` and `pairs`; use a valid receiver window with error 0 and at least three packet pairs. |
 | C bedside | `vitals` supplies online, mode, presence, motion, heart, breath, heartAgeMs, breathAgeMs and sample. A missing measurement uses −1. Sleep mode is 2. Presence 1 and motion 1 are the stationary target flags. |
 
-## Build the live caregiver service
+## Original caregiver port requirements
 
 1. Run inference once on the Pi. Import `loadClassifier(profile)` from `tools/infer-window.cjs`. It loads the active checkpoint and fits the same activity references from the original training rounds. Raw trial data stays on the Pi. The phone only needs the final display state.
 2. Follow `fusion-panel.js:update` to build synchronized rows every 500 ms. A row is `{q, a, b, c:[presence,motion,heart,breath], w}`. Eight accepted rows make the four-second model window. Use the receiver timestamps to reject stale inputs and handle resets and gaps. Repeated HTTP fetches of a single observation must not generate extra samples. The dashboard also collects a higher-rate B burst for brief motion gestures.

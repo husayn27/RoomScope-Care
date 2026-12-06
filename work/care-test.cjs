@@ -50,3 +50,46 @@ for(const [field,val,activity,live] of [['bedsideConfirmed',false],['paused',tru
 }
 state.now=1350;tick();assert.equal(shown.hr,'—');assert.doesNotMatch(shown.hrAge,/81/);
 console.log('PASS caregiver vitals require a fresh estimate after independent presence confirmation.');
+state.now=2000;tick();
+state.now=2200;state.sensors.lastRates.heart={t:2150};tick();
+state.sensors.ui.hr.textContent='—';
+for(state.now=2400;state.now<12150;state.now+=250){
+  tick();assert.equal(shown.hr,'81');assert.match(shown.hrAge,/Last reading/);
+}
+state.now+=1;tick();assert.equal(shown.hr,'—');
+state.now+=100;state.sensors.ui.hr.textContent='76';state.sensors.lastRates.heart={t:state.now};tick();
+state.now+=100;state.sensors.ui.hr.textContent='—';state.sensors.bedsideStable=false;
+state.sensors.bedsideReason='Movement detected';tick();assert.equal(shown.hr,'—');assert.equal(shown.hrAge,'Movement detected');
+state.now+=100;state.sensors.bedsideStable=true;tick();assert.equal(shown.hr,'—');
+console.log('PASS historical bedside estimate expires at acquisition time and clears on movement.');
+const rawContext=vm.createContext({PilotVitals:require(base+'pilot-vitals.js'),RoomPlan:P,localStorage:{getItem:()=>null}});
+vm.runInContext(fs.readFileSync(base+'safety-panel.js','utf8'),rawContext);
+const panel=Object.create(vm.runInContext('SafetyPanel.prototype',rawContext));
+const ui=Object.fromEntries(['hr','br','hrAge','brAge','activity'].map(k=>[k,{style:{}}]));
+Object.assign(panel,{tools:{},bedsideStatus:{},care:{ui},settings:{vitals:true,heartMin:60,heartMax:100,breathMin:10,breathMax:25},trackingCheck:{tick(){}}});
+const v={online:true,mode:2,presence:1,motion:1,heartRaw:107,heartRawAge:0,breathRaw:14,breathRawAge:0};
+function rawTick(t,bedside=true){
+  panel.tick({now:t,bedside,plan:legacy,lab:{},stations:[{},{},{port:true,t,sensorFrame:{boot:1,vitals:v}}]});
+}
+rawTick(1000);assert.equal(ui.hr.textContent,'107');assert.equal(panel.vitalStates.heart.state,'abnormal');
+v.heartRaw=-1;rawTick(1500);assert.equal(ui.hr.textContent,'107');assert.match(ui.hrAge.textContent,/Last reading/);
+assert.equal(panel.vitalStates.heart.state,'missing');assert.equal(ui.br.textContent,'14');
+v.heartRaw=225;rawTick(1700);assert.equal(ui.hr.textContent,'—');assert.equal(panel.vitalStates.heart.state,'implausible');
+v.heartRaw=-1;rawTick(1800);assert.equal(ui.hr.textContent,'—');
+v.heartRaw=90;rawTick(1900,false);rawTick(2000);v.heartRaw=-1;rawTick(2100,false);
+assert.equal(ui.hr.textContent,'—');
+console.log('PASS raw bedside readings, historical display, fresh abnormal evidence, implausible sample and loss of attribution.');
+const timedCare=new Care();
+const isolated={...state,now:5000,radarsStill:true,bedsideSince:4900,sensors:{bedsideStable:true,heartBoot:1,ui:{hr:{textContent:'77'},br:{textContent:'—'}},lastRates:{heart:{t:4940}}}};
+const drawVitals=(activity='Uncertain')=>timedCare.showVitals(isolated,activity,3,write);
+drawVitals();assert.equal(shown.hr,'77');assert.equal(shown.br,'—');
+isolated.now=5150;isolated.sensors.ui.hr.textContent='—';drawVitals();assert.match(shown.hrAge,/Last reading/);
+isolated.now=5240;isolated.bedsideSince=5200;drawVitals();assert.equal(shown.hr,'—');
+isolated.sensors.lastRates.heart.t=5290;isolated.sensors.ui.hr.textContent='78';isolated.now=5300;
+drawVitals('Walking');assert.equal(shown.hr,'—');
+isolated.now=5400;drawVitals();assert.equal(shown.hr,'—');
+isolated.now=5500;isolated.sensors.lastRates.heart.t=5450;drawVitals();assert.equal(shown.hr,'78');
+isolated.radarsStill=false;drawVitals();assert.equal(shown.hr,'—');
+isolated.sensors.bedsideStable=false;isolated.sensors.bedsideReason='No bedside presence';drawVitals('Sitting upright');
+assert.equal(shown.hr,'—');assert.match(shown.hrAge,/Station C sees no person/);
+console.log('PASS confirmed sample before repaint, uncertain posture with two still radars, contact loss between paints, movement and absent C target.');

@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room setup · RoomScope Care</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2ee;color:#193b35;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px}
+header{border-bottom:1px solid #cad7ce;padding:12px 0}nav,.buttons{display:flex;gap:8px;flex-wrap:wrap}nav{margin:14px 0 0}nav a,button{color:#204b41;padding:8px 12px;text-decoration:none;border-radius:8px}nav [aria-current],button.primary{background:#214d42;color:white}
+h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.055em;margin:16px 0}h2{font-size:1.25rem;margin:0}p{margin:6px 0 12px}.card{background:#fcfffb;border:1px solid #cad7ce;border-radius:14px;padding:clamp(16px,3vw,28px);margin-bottom:16px}
+fieldset{min-width:0;border:0;padding:0;margin:0}fieldset.station{margin-top:18px;border-top:1px solid #d1ddd6;padding:8px 0}legend{font-weight:700;padding-right:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}input,select{display:block;width:100%;padding:8px;background:white;color:inherit;border:1px solid #8ea69b;border-radius:6px;font:inherit}button{font:inherit;border:1px solid #79958b;cursor:pointer}button:disabled{opacity:.55}label{font-size:.93rem}
+#preview{width:100%;max-width:460px;height:auto;display:block;margin:8px auto 14px}#title{font-size:clamp(24px,4vw,38px);line-height:1.15;margin:10px 0}#clock{font-size:2rem;font-variant-numeric:tabular-nums}progress{width:100%;accent-color:#256350}[hidden]{display:none!important}.notice{color:#80411f}
+</style><main><header><b>RoomScope Care</b><nav aria-label="Room navigation"><a href="/">Room overview</a><a href="/setup" aria-current="page">Room setup</a></nav></header>
+<h1>Room setup</h1><p id="connection" role="status">Connecting to the Pi…</p>
+<form id="layout" class="card"><h2>Room dimensions and sensor placement</h2><p>Use the same top, right, bottom and left walls as the overview map. Measure to the centre of each sensor.</p>
+<fieldset id="inputs" disabled><div class="pair"><label>Width along top wall (m)<input name="width" type="number" min="0.001" max="100" step="any" required></label><label>Depth along right wall (m)<input name="depth" type="number" min="0.001" max="100" step="any" required></label></div>
+<canvas id="preview" width="680" height="330" aria-label="Top-down preview of the entered room and station positions"></canvas><div id="stations"></div><button class="primary" type="submit">Save room layout</button></fieldset><p id="layoutMsg" role="status"></p></form>
+<section class="card"><h2>Guided calibration</h2><small>5–10 minutes · One staff member</small><p id="step"></p><progress max="10" id="progress" hidden></progress>
+<h3 id="title" aria-live="polite">Waiting for the room monitor</h3><p id="hint"></p><strong id="clock"></strong><p id="status" role="status"></p>
+<div class="buttons"><button id="action" class="primary" hidden>Start calibration</button><button id="pause" hidden>Pause</button><button id="cancel" hidden>Cancel</button></div><p id="guideMsg" role="status"></p></section></main>
+<script src="/room-plan.js"></script><script>
+const by=id=>document.getElementById(id),form=by('layout'),fields=form.elements;
+let state=null,baseVersion='',basePlan='',dirty=false,busy=false;
+for(const id of RoomPlan.ids){
+ const kit=RoomPlan.kits[id],box=document.createElement('fieldset');box.className='station';
+ box.innerHTML='<legend></legend><p class="parts"></p><p class="aim"></p><div class="pair"><label>Wall<select name="'+id+'wall"></select></label><label><span id="'+id+'origin"></span><input type="number" min="0" step="any" required name="'+id+'offset"></label></div>';
+ box.querySelector('legend').textContent=id+' · '+kit.name;
+ box.querySelector('.parts').textContent=kit.parts;box.querySelector('.aim').textContent=kit.aim;
+ for(const wall of RoomPlan.walls)box.querySelector('select').add(new Option(wall[0].toUpperCase()+wall.slice(1),wall));
+ by('stations').append(box);
+}
+function draft(){
+ const p={width:fields.width.valueAsNumber,depth:fields.depth.valueAsNumber};
+ for(const id of RoomPlan.ids)p[id]={wall:fields[id+'wall'].value,offset:fields[id+'offset'].valueAsNumber};
+ return p;
+}
+function origins(){
+ for(const id of RoomPlan.ids){
+  const m=RoomPlan.mountMeasurement(fields[id+'wall'].value);
+  by(id+'origin').textContent='Metres '+m.direction+' from '+m.corner;
+  fields[id+'offset'].max=fields[m.axis].value;
+ }
+ const p=draft(),g=by('preview').getContext('2d');
+ g.clearRect(0,0,680,330);if(RoomPlan.error(p))return;
+ const scale=Math.min(570/p.width,220/p.depth),w=p.width*scale,h=p.depth*scale,x=(680-w)/2,y=(330-h)/2;
+ g.fillStyle='#163737';g.fillRect(x,y,w,h);
+ g.font='bold 24px system-ui';g.textAlign='center';g.fillStyle='#46665b';g.fillText('Top wall',340,28);
+ for(const id of RoomPlan.ids){
+  const [sx,sy]=RoomPlan.point(p,id),px=x+(p.width-sx)*scale,py=y+sy*scale;
+  g.fillStyle={A:'#efc882',B:'#76d3c6',C:'#c3cafa'}[id];g.beginPath();g.arc(px,py,16,0,2*Math.PI);g.fill();
+  g.fillStyle='#102629';g.font='bold 20px system-ui';g.fillText(id,px,py+7);
+ }
+}
+function render(){
+ const d=state,active=d&&d.phase!=='idle',retry=d?.phase==='retry';
+ by('inputs').disabled=busy||!d||active;
+ for(const k of ['action','pause','cancel'])by(k).disabled=busy||!d;
+ if(!d){by('connection').textContent='Room monitor unavailable. Waiting to reconnect…';by('clock').textContent='';
+  by('title').textContent='Waiting for the room monitor';by('status').textContent='';by('hint').textContent='';by('step').textContent='';by('progress').hidden=true;return}
+ by('connection').textContent='';
+ const key=RoomPlan.key(d.plan);
+ if(!dirty&&key!==basePlan){
+  for(const k of ['width','depth'])fields[k].value=d.plan[k];
+  for(const id of RoomPlan.ids){fields[id+'wall'].value=d.plan[id].wall;fields[id+'offset'].value=d.plan[id].offset}
+  basePlan=key;origins();
+ }
+ if(!dirty)baseVersion=d.version;
+ by('title').textContent=d.title;by('hint').textContent=d.hint;by('step').textContent=d.stepText;
+ by('status').textContent=d.status;by('clock').textContent=d.clock;by('progress').hidden=!active;by('progress').value=d.step-1;
+ by('action').hidden=active&&!retry;by('action').textContent=d.main;by('pause').hidden=!active||retry;by('cancel').hidden=!active;
+}
+form.oninput=()=>{dirty=true;origins();by('layoutMsg').textContent='Unsaved changes'};
+async function read(){
+ const r=await fetch('/api/setup',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+ if(!r.ok)throw Error();return await r.json();
+}
+async function send(action){
+ if(!state||busy)return;
+ const msg=by(action==='save'?'layoutMsg':'guideMsg');
+ if(action==='start'&&dirty){msg.textContent='Save the room layout first.';return}
+ const packet={action,version:action==='save'?baseVersion:state.version};
+ if(action==='save'){packet.plan=draft();const issue=RoomPlan.error(packet.plan);if(issue){msg.textContent=issue;return}}
+ busy=true;render();msg.textContent='Waiting for the Pi…';
+ try{
+  const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet),signal:AbortSignal.timeout(8500)});
+  if(!r.ok){const result=await r.json();if(action==='save'&&r.status===409){dirty=false;basePlan=''}throw Error(result.error||'Setup could not be updated.')}
+  if(action==='save'){dirty=false;basePlan=''}
+  state=await read();msg.textContent=action==='save'?'Room layout saved on the Pi.':'';
+ }catch(e){msg.textContent=e.message||'Check the connection and try again.'}
+ finally{busy=false;render()}
+}
+form.onsubmit=e=>{e.preventDefault();send('save')};by('action').onclick=()=>send(state?.phase==='retry'?'retry':'start');
+by('pause').onclick=()=>send('pause');by('cancel').onclick=()=>send('cancel');
+async function poll(){
+ if(!busy){try{const current=await read();if(!busy)state=current}catch{if(!busy)state=null}render()}
+ setTimeout(poll,700);
+}
+poll();
+</script></html>

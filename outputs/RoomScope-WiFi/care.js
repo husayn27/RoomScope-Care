@@ -3,22 +3,37 @@ class RoomCare extends HTMLElement {
     this.research=new URLSearchParams(location.search).get('view')==='research';
     this.innerHTML=`<div class="c-head"><div class="c-brand"><i></i>RoomScope <span style="font-weight:400">Care</span></div><nav class="c-tabs" aria-label="Dashboard views">
       <button data-page="overview">Room overview</button><button data-page="setup">Room setup</button><button data-page="validation" ${this.research?'':'hidden'}>Validation</button><button data-page="tools" ${this.research?'':'hidden'}>Sensor tools</button></nav></div>
-    <section data-view="overview"><div class="c-heading"><div><div class="c-status" data-k="live">Connecting</div><h1>Room overview</h1></div><div class="c-actions"><button data-k="connect" hidden>Connect stations</button><button data-k="record">Record 20 s clip</button><a class="c-link" data-k="clip" hidden>Save last clip</a></div></div>
+    <section data-view="overview"><div class="c-heading"><div><div class="c-status" data-k="live">Connecting</div><h1>Room overview</h1></div><div class="c-actions"><button data-k="connect" hidden>Connect stations</button><button data-k="record">Record 20 s clip</button><a class="c-link" data-k="clip" hidden>Save last clip</a><button data-k="saveTrace" hidden>Save sensor trace</button></div></div>
     <p class="c-record" data-k="recordInfo" role="status"></p>
+    <section class="c-occupancy" data-k="watchBanner" hidden><span data-k="watchMessage" role="status"></span><button type="button" data-k="watchReviewed" hidden>I checked the room</button></section>
     <section class="c-occupancy" data-k="pauseBanner" role="status" hidden><div><strong>Multiple people may be present</strong><p>Individual tracking resumes automatically when the sensors see one person again.</p></div></section>
     <div class="c-grid"><section class="c-card c-map"><div class="c-line"><h2>Estimated location</h2><small data-k="size"></small></div><canvas width="640" height="640" data-k="map" aria-label="Floor plan with sensor locations, range arcs and estimated position"></canvas><div><h3 data-k="fix">Awaiting ranges</h3><small data-k="detail"></small></div></section>
     <div class="c-side"><section class="c-card"><h2>Activity estimate</h2><strong class="c-reading" data-k="activity">Waiting for sensors</strong><p data-k="activityNote"></p><small data-k="motion"></small></section>
     <div class="c-duo"><section class="c-card"><h3>Heart rate</h3><span class="c-reading"><b data-k="hr">—</b> <span class="c-unit">bpm</span></span><small data-k="hrAge"></small></section><section class="c-card"><h3>Breathing</h3><span class="c-reading"><b data-k="br">—</b> <span class="c-unit">/min</span></span><small data-k="brAge"></small></section></div>
     <section class="c-card c-thermal"><canvas width="90" height="90" data-k="heat" aria-label="Live thermal view"></canvas><div><h3>Thermal view</h3><p data-k="thermal"></p><small>64 measured surface temperatures</small></div></section>
     </div></div></section>
-    <section data-view="setup" hidden><div class="c-heading"><h1>Room setup</h1></div><form class="c-card c-setup" data-k="form"><h2>Measured floor plan</h2><p class="c-note">Look down on the room. For a top or bottom wall, measure from its right end. For a left or right wall, measure down from its top end. Use metres.</p>
-    <div class="c-fields"><label>Room width (m)<input type="number" name="width" required step="any" min=".001" max="100"></label><label>Room depth (m)<input type="number" name="depth" required step="any" min=".001" max="100"></label></div>
-    ${['A · Room radar','B · Radar and thermal','C · Bedside radar'].map((name,i)=>{const id=RoomPlan.ids[i];return '<div class="c-row"><strong>'+name+'</strong><label>Wall<select name="'+id+'wall">'+RoomPlan.walls.map(w=>'<option>'+w+'</option>').join('')+'</select></label><label>Offset (m)<input type="number" name="'+id+'offset" step="any" min="0" required></label></div>'}).join('')}
-    <canvas data-k="preview" class="c-preview" width="340" height="200" aria-label="Preview of the configured station positions"></canvas><div class="c-actions"><button class="c-primary" type="submit">Save room setup</button><button type="button" data-k="mark" ${this.research?'':'hidden'}>Verify at a floor mark</button></div><p data-k="saved" role="status"></p><small>Activity estimates use recordings from the saved room layout.</small></form>
-    <section class="c-card c-setup"><h2>Station connections</h2><div class="c-actions">${['A','B','C'].map(k=>'<button type="button" data-station="'+k+'">Connect '+k+'</button>').join('')}</div><p data-k="connectionStatus"></p><small data-k="bedsideCoverage"></small></section>
-    <section class="c-card c-setup"><h2>Room occupancy</h2><p>Individual tracking pauses during a detected visit and resumes automatically after sustained readings consistent with one person or an empty room.</p><details><summary>Record an occupancy check</summary><p>Choose the actual number of people. Keep that count for 15 seconds, or choose Complete visit to check both transitions. For doorway timing choose Observed doorway trial. Start with one resident inside. An observer marks each actual crossing. These marks only label the recording.</p><label>People present <select data-k="people"><option value="1">One</option><option value="2">Two</option><option value="0">None</option><option value="entry">Visitor entering</option><option value="visit">Complete visit</option><option value="marked">Observed doorway trial</option></select></label>
+    <section data-view="setup" hidden><div class="c-heading"><h1>Room setup</h1></div><form class="c-card c-setup" data-k="form">
+    <h2>Room dimensions</h2><p class="c-note">Look down on the room as shown on the map. In the standard installation, the single room radar is on the top wall and the thermal camera is on the right wall.</p>
+    <div class="c-fields"><label>Width along the top wall (m)<input type="number" name="width" required step="any" min=".001" max="100"></label><label>Depth along the right wall (m)<input type="number" name="depth" required step="any" min=".001" max="100"></label></div>
+    <section class="c-placement"><h2>Sensor placement</h2><p>Match each ESP32 to its attached sensors. Choose its wall and enter the measured distance along that wall to the centre of the sensor.</p>
+    <div class="c-install"><div class="c-mounts">${RoomPlan.ids.map(id=>{
+      const kit=RoomPlan.kits[id];
+      return `<fieldset class="c-mount" data-mount="${id}"><legend><b>${id}</b> ${kit.name}</legend>
+        <small>${kit.parts}</small><p>${kit.aim}</p><div class="c-fields">
+        <label>Wall for ${id}<select name="${id}wall">${RoomPlan.walls.map(w=>'<option value="'+w+'">'+w[0].toUpperCase()+w.slice(1)+'</option>').join('')}</select></label>
+        <label><span data-origin="${id}"></span><input type="number" name="${id}offset" step="any" min="0" required></label></div>
+        <p class="c-mount-direction" data-direction="${id}"></p></fieldset>`;
+    }).join('')}</div><div class="c-install-map"><h3>Placement preview</h3>
+    <canvas data-k="preview" class="c-preview" width="680" height="400" aria-label="Top-down room plan with station A, B and C at their entered wall positions"></canvas>
+    <p data-k="planIssue" role="status"></p></div></div></section>
+    <div class="c-actions"><button class="c-primary" type="submit">Save room layout</button><button type="button" data-k="mark" ${this.research?'':'hidden'}>Verify at a floor mark</button></div><p data-k="saved" role="status"></p></form>
+    <details class="c-card c-setup" data-k="orientation"><summary>Thermal orientation</summary><p>Face station B and lift a warm hand upward in its view. The warm spot should move toward the top of this image.</p>
+    <canvas width="192" height="192" data-k="orientHeat" aria-label="Live thermal orientation preview"></canvas>
+    <div class="c-actions"><button type="button" data-k="rotateHeat">Rotate 90° clockwise</button><button type="button" data-k="flipHeat">Flip 180°</button><button type="button" data-k="mirrorHeat" aria-pressed="false">Mirror left/right</button></div><p data-k="orientStatus" role="status"></p></details>
+    <section class="c-card c-setup" ${this.research?'':'hidden'}><h2>Station connections</h2><div class="c-actions">${['A','B','C'].map(k=>'<button type="button" data-station="'+k+'">Connect '+k+'</button>').join('')}</div><p data-k="connectionStatus"></p><small data-k="bedsideCoverage"></small></section>
+    <section class="c-card c-setup" ${this.research?'':'hidden'}><h2>Room occupancy</h2><p>Individual tracking pauses during a detected visit and resumes automatically after sustained readings consistent with one person or an empty room.</p><details><summary>Record an occupancy check</summary><p>Choose the actual number of people. Keep that count for 15 seconds, or choose Complete visit to check both transitions. For doorway timing choose Observed doorway trial. Start with one resident inside. An observer marks each actual crossing. These marks only label the recording.</p><label>People present <select data-k="people"><option value="1">One</option><option value="2">Two</option><option value="0">None</option><option value="entry">Visitor entering</option><option value="visit">Complete visit</option><option value="marked">Observed doorway trial</option></select></label>
     <label data-k="caseField" hidden>Test case <select data-k="visitCase"><option value="overlap">Visitor passes behind resident</option><option value="separated">Visitor stays in clear view</option><option value="still">Both people stay still</option><option value="bedChair">Resident in bed, visitor uses chair</option><option value="residentMoves">Resident moves during exit</option><option value="brief">Brief visit and re-entry</option><option value="outside">Door opens, visitor stays outside</option><option value="solo">Resident moves alone</option></select></label> <button data-k="checkCount">Record 15 seconds</button> <button data-k="markCrossing" hidden>Mark visitor entered</button> <button data-k="chairMark" hidden>Mark visitor seated</button> <button data-k="finishMarked" hidden>Finish trial</button> <a data-k="countFile" class="c-link" hidden>Save occupancy check</a><p data-k="countStatus" role="status"></p></details></section>
-    <section class="c-card c-setup"><h2>Check an activity estimate</h2><label>Trial<select data-k="protocol"><option value="arms">Seated arm movement</option><option value="lean">Seated forward lean</option><option value="rest">Seated still</option></select></label><p class="c-note" data-k="instructions"></p><button data-k="probe">Start movement check</button> <button data-k="cancelProbe" hidden>Cancel</button><p data-k="probeStatus" role="status"></p></section></section>
+    <section class="c-card c-setup" ${this.research?'':'hidden'}><h2>Check an activity estimate</h2><label>Trial<select data-k="protocol"><option value="arms">Seated arm movement</option><option value="lean">Seated forward lean</option><option value="rest">Seated still</option></select></label><p class="c-note" data-k="instructions"></p><button data-k="probe">Start movement check</button> <button data-k="cancelProbe" hidden>Cancel</button><p data-k="probeStatus" role="status"></p></section></section>
     <section data-view="validation" hidden><div class="c-heading"><h1>Validation</h1></div><div class="c-eval">
     <section class="c-card"><h2>Activity benchmark</h2><p data-k="benchmark" class="c-note"></p><div data-k="scoreTable"></div><div class="c-actions"><button data-k="upgrade" hidden>Evaluate revised model</button><button data-k="restore" hidden>Switch frozen model</button></div><p data-k="context"></p></section>
     <section class="c-card"><h2>Repeatability across rounds</h2><p class="c-note">Freeze the trained model. Record all five activities in a new order on another day. Each confirmed 12-second trial contributes three four-second predictions. An uncertain prediction counts as a miss.</p><div data-k="nextScores"></div><div class="c-actions"><button data-k="freeze"></button><button data-k="trial">Open guided trials</button><button data-k="report">Export comparison</button><button data-k="replay">Record five-activity replay</button></div><small data-k="lockInfo"></small></section>
@@ -26,18 +41,33 @@ class RoomCare extends HTMLElement {
     this.ui=Object.fromEntries([...this.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e]));
     for(const b of this.querySelectorAll('[data-page]'))b.onclick=()=>this.navigate(b.dataset.page);
     const u=this.ui,fields=u.form.elements;
+    u.rotateHeat.onclick=()=>this.latest?.sensors.rotate(1);
+    u.mirrorHeat.onclick=()=>this.latest?.sensors.toggleMirror();
+    u.flipHeat.onclick=()=>this.latest?.sensors.rotate(2);
     for(const k of ['width','depth'])fields[k].value=initial[k];
     for(const id of RoomPlan.ids){fields[id+'wall'].value=initial[id].wall;fields[id+'offset'].value=initial[id].offset}
     const draftPlan=()=>{const p={width:fields.width.valueAsNumber,depth:fields.depth.valueAsNumber};
       for(const id of RoomPlan.ids)p[id]={wall:fields[id+'wall'].value,offset:fields[id+'offset'].valueAsNumber};
       return p;
     };
+    this.draftPlan=draftPlan;
+    if(this.research&&typeof installationCoverage==='function')installationCoverage(u.form,draftPlan);
     const preview=()=>{
-      const p=draftPlan(),ctx=u.preview.getContext('2d'),w=340,h=200;ctx.clearRect(0,0,w,h);
-      if(RoomPlan.error(p))return;
-      const scale=Math.min((w-48)/p.width,(h-38)/p.depth),dx=(w-p.width*scale)/2,dy=(h-p.depth*scale)/2;
+      const p=draftPlan(),ctx=u.preview.getContext('2d'),w=340,h=200;
+      ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,w,h);
+      for(const id of RoomPlan.ids){
+        const {wall,offset}=p[id],measure=RoomPlan.mountMeasurement(wall),limit=p[measure.axis];
+        if(Number.isFinite(limit))fields[id+'offset'].max=limit;else fields[id+'offset'].removeAttribute('max');
+        this.querySelector('[data-origin="'+id+'"]').textContent='Distance from '+measure.corner+' corner (m)';
+        this.querySelector('[data-direction="'+id+'"]').textContent=Number.isFinite(offset)?
+          'From the '+measure.corner+' corner, measure '+offset+' m '+measure.direction+' along the '+wall+' wall.':'Enter the measured distance for '+id+'.';
+      }
+      const problem=RoomPlan.error(p);u.planIssue.textContent=problem;
+      if(problem)return;
+      const scale=Math.min((w-72)/p.width,(h-58)/p.depth),dx=(w-p.width*scale)/2,dy=(h-p.depth*scale)/2;
       ctx.fillStyle='#173a37';ctx.fillRect(dx,dy,p.width*scale,p.depth*scale);
       ctx.font='600 13px system-ui';ctx.textAlign='center';
+      ctx.fillStyle='#49635a';ctx.fillText('TOP',w/2,13);
       for(const id of RoomPlan.ids){const pt=RoomPlan.point(p,id),x=dx+(p.width-pt[0])*scale,y=dy+pt[1]*scale;
         ctx.fillStyle={A:'#f0ca80',B:'#75d9c9',C:'#b4c6f3'}[id];ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fill();
         const wall=p[id].wall;ctx.fillStyle='#25433b';ctx.fillText(id,x+(wall==='left'?-16:wall==='right'?17:0),y+(wall==='top'?-9:wall==='bottom'?18:4));
@@ -84,10 +114,10 @@ class RoomCare extends HTMLElement {
     };
     u.form.oninput=()=>{u.saved.textContent='';preview()};preview();
     u.form.onsubmit=e=>{e.preventDefault();
-      const issue=savePlan(draftPlan());u.saved.textContent=issue||'Room setup saved. The map now uses these station positions.';
+      const issue=savePlan(draftPlan());u.saved.textContent=issue||'Room layout saved. Continue to guided calibration.';
     };
     u.mark.onclick=u.checks.onclick=()=>{this.navigate('tools');const dest=document.getElementById('markStart');dest.closest('details').open=true;dest.closest('.panel').scrollIntoView()};
-    u.connect.onclick=()=>{this.navigate('setup');u.connectionStatus.closest('section').scrollIntoView()};
+    u.connect.onclick=()=>{this.navigate('setup');(this.research?u.connectionStatus.closest('section'):this.querySelector('.staff-guide'))?.scrollIntoView()};
     for(const b of this.querySelectorAll('[data-station]'))b.onclick=()=>document.getElementById(b.dataset.station).click();
     this.protocols={
       arms:['Seated arm movement','Slowly raise and lower both arms'],
@@ -106,6 +136,7 @@ class RoomCare extends HTMLElement {
     u.upgrade.onclick=()=>this.latest.lab.train(true);u.restore.onclick=()=>this.latest.lab.swapVersions();
     u.report.onclick=()=>this.exportReport();u.replay.onclick=()=>this.startReplay();
     
+    u.saveTrace.onclick=()=>{if(this.lastSensorClip)savePilotFile('RoomScope-video-sensors-'+this.lastSensorClip.at.replace(/[:.]/g,'-')+'.json',this.lastSensorClip)};
     u.record.onclick=()=>{if(this.recorder?.state==='recording')this.recorder.stop();else this.startVideo()};
     this.navigate('overview');
   }
@@ -118,16 +149,32 @@ class RoomCare extends HTMLElement {
   }
   showVitals(state,activity,live,show){
     const {sensors,now}=state;
-    const stationary=['Standing still','Sitting upright','Lying on bed','Lying posture estimate','Remaining still'].includes(activity);
-    const confirmed=live===3 && !state.demo && !state.empty && !state.paused && state.bedsideConfirmed && stationary;
-    if(!confirmed || this.lastVitalsTick==null || now-this.lastVitalsTick>750)this.vitalsSince=confirmed?now:null;
-    else if(this.vitalsSince==null)this.vitalsSince=now;
+    const stationary=['Standing still','Sitting upright','Lying on bed','Lying posture estimate','Remaining still'].includes(activity) ||
+      (state.radarsStill===true && ['Uncertain','Estimate unavailable','Stationary presence'].includes(activity));
+    const confirmed=live===3 && !state.demo && !state.empty && !state.paused && state.bedsideConfirmed && stationary && sensors.bedsideStable!==false;
+    const interrupted=this.lastVitalsTick!=null && (now-this.lastVitalsTick>750 || this.vitalsBoot!==sensors.heartBoot);
+    if(!confirmed || interrupted || this.evidenceStart!==state.bedsideSince){
+      this.acceptedVitals={};this.vitalsSince=null;
+    }
+    this.evidenceStart=state.bedsideSince;
+    if(!confirmed)this.vitalsBlockedAt=now;
+    if(confirmed && this.vitalsSince==null){
+      this.acceptedVitals={};
+      const start=Number.isFinite(state.bedsideSince)?state.bedsideSince:now;
+      this.vitalsSince=Math.max(start,this.vitalsBlockedAt??-Infinity,interrupted?now:-Infinity);
+    }
+    this.vitalsBoot=sensors.heartBoot;
     this.lastVitalsTick=now;
     for(const [id,key] of [['hr','heart'],['br','breath']]){
       const value=sensors.ui[id].textContent;
       const fresh=confirmed && value && value!=='—' && sensors.lastRates?.[key]?.t>=this.vitalsSince;
-      show(id,fresh?value:'—');
-      show(id+'Age',fresh?'Station C estimate':confirmed?'Waiting for a fresh estimate':'Still person unconfirmed');
+      if(fresh)this.acceptedVitals[key]={value,t:sensors.lastRates[key].t};
+      const last=this.acceptedVitals[key],age=last?now-last.t:Infinity;
+      const historical=confirmed&&!fresh&&age>=0&&age<=10000;
+      show(id,fresh?value:historical?last.value:'—');
+      const reason=sensors.bedsideStable===false?(sensors.bedsideReason==='No bedside presence'?'Station C sees no person. Sit still facing the bedside sensor.':sensors.bedsideReason):
+        !confirmed?'Still person unconfirmed':'Waiting for a fresh estimate';
+      show(id+'Age',fresh?'Station C estimate':historical?'Last reading · '+Math.ceil(age/1000)+' s ago':reason);
     }
   }
   update(state){
@@ -212,6 +259,16 @@ class RoomCare extends HTMLElement {
       show('countStatus',run.rows.length?'Finished · '+run.rows.length+' paired reports. '+result:'No paired radar reports were received.');
     }
     u.checkCount.disabled=!!this.countRun||demo||!stations[0]||!stations[1]||(u.people.value==='entry'&&state.paused);
+    if(this.page==='setup'&&u.orientation.open){
+      const dest=u.orientHeat.getContext('2d');
+      dest.clearRect(0,0,192,192);
+      const locked=this.recorder?.state==='recording'||this.countRun||this.probe||globalThis.staffGuide?.run||globalThis.roomPilot?.trackingCheck?.trial||lab.capture;
+      u.mirrorHeat.setAttribute('aria-pressed',String(!!sensors.mirrorView));
+      u.rotateHeat.disabled=u.flipHeat.disabled=u.mirrorHeat.disabled=!hasThermal||!!locked;
+      if(hasThermal)dest.drawImage(sensors.canvas,0,0,192,192);
+      show('orientStatus',!hasThermal?'Waiting for live thermal readings':locked?'Finish the current recording or calibration to rotate.':
+        'Image rotation '+sensors.turn*90+'° · Horizontal mirror '+(sensors.mirrorView?'on':'off')+(sensors.orientationWarning||''));
+    }
     show('thermal',hasThermal?'Peak '+Math.max(...sensors.frame).toFixed(1)+' °C':'Awaiting thermal data');
     if(this.page==='overview'||this.recorder?.state==='recording'){
       for(const [canvas,source] of [[u.map,document.getElementById('map')],[u.heat,hasThermal?sensors.canvas:null]]){
@@ -426,12 +483,16 @@ class RoomCare extends HTMLElement {
       recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
       recorder.onerror=()=>{failed=true;u.recordInfo.textContent='Recording failed. Try another clip.';if(recorder.state!=='inactive')recorder.stop()};
       recorder.onstop=()=>{clearTimeout(this.stopTimer);stream.getTracks().forEach(t=>t.stop());u.record.textContent='Record 20 s clip';this.recorder=null;this.replay=null;this.lastAudit=null;
+        if(this.sensorClip?.rows.length){this.lastSensorClip=this.sensorClip;u.saveTrace.hidden=false}
+        this.sensorClip=null;
         if(failed||!chunks.length){u.recordInfo.textContent='No usable video was captured.';return}
         if(this.clipUrl)URL.revokeObjectURL(this.clipUrl);this.clipUrl=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));
-        u.clip.href=this.clipUrl;u.clip.download=(replay?'RoomScope-Round-Replay-':'RoomScope-Care-')+new Date().toISOString().replace(/[:.]/g,'-')+(recorder.mimeType.includes('mp4')?'.mp4':'.webm');
+        u.clip.href=this.clipUrl;u.clip.download=(replay?'RoomScope-Round-Replay-':'RoomScope-Care-')+(this.lastSensorClip?.at??new Date().toISOString()).replace(/[:.]/g,'-')+(recorder.mimeType.includes('mp4')?'.mp4':'.webm');
         u.clip.hidden=false;u.clip.click();u.recordInfo.textContent='Clip ready · '+Math.round((performance.now()-this.startTime)/1000)+' s. Use Save last clip to download it again.';
       };
       recorder.start(500);this.recorder=recorder;this.startTime=performance.now();u.record.textContent='Stop recording';this.drawVideo();
+      this.lastSensorClip=null;u.saveTrace.hidden=true;
+      this.sensorClip=replay?null:{schema:'roomscope-tracking-check-v1',at:new Date().toISOString(),action:'unlabeled-video',rows:[]};
       this.stopTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},this.duration*1000);
     }catch(e){stream?.getTracks().forEach(t=>t.stop());u.recordInfo.textContent='Recording unavailable · '+e.message}
   }

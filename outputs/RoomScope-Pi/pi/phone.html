@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoomScope Care</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2ee;color:#193b35;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px}header,article{border-bottom:1px solid #cad7ce;padding:12px 0}h1{margin:16px 0 0;font-size:clamp(30px,5vw,52px);letter-spacing:-.055em}h2{font-size:16px;margin:0 0 8px}p{margin:4px 0}#activity{font-size:1.8rem}section{display:grid;gap:14px;grid-template-columns:1fr 1fr}.card{border:1px solid #cad7ce;background:#fcfffb;border-radius:14px;padding:16px;min-width:0}.map{grid-column:1/-1;background:#102629;color:#fff}.map img{display:block;width:100%;max-height:43vh;object-fit:contain}.heat{width:85px;float:left;margin-right:15px}.wide{grid-column:1/-1}.banner{padding:10px;background:#fff2c7}strong{font-size:1.5rem}#status{margin:10px 0 16px} [hidden]{display:none!important}
+nav{display:flex;gap:8px;margin:14px 0 0}nav a{color:#204b41;padding:8px 12px;text-decoration:none;border-radius:8px}nav [aria-current]{background:#214d42;color:white}
+</style><main><header><b>RoomScope Care</b><nav aria-label="Room navigation"><a href="/" aria-current="page">Room overview</a><a href="/setup">Room setup</a></nav></header><h1>Room overview</h1><p id="status" role="status">Connecting to the Pi…</p>
+<div class="wide banner" id="watch" hidden><p role="alert" id="watchText"></p><button type="button" id="dismiss">Dismiss on this phone</button></div>
+<p class="wide banner" id="alert" role="alert" hidden></p>
+<section id="view" hidden><div class="wide banner" id="visitor" hidden>Multiple people may be present. Individual tracking paused.</div>
+<article class="card wide"><h2>Activity estimate</h2><strong id="activity"></strong><p id="activityNote"></p></article>
+<article class="card map"><h2>Estimated location</h2><img id="map" alt="Live room map"><b id="fix"></b><p id="detail"></p></article>
+<article class="card"><h2>Heart rate</h2><strong id="hr"></strong> bpm<p id="hrAge"></p></article>
+<article class="card"><h2>Breathing</h2><strong id="br"></strong> /min<p id="brAge"></p></article>
+<article class="card wide"><img class="heat" id="heat" alt="Thermal view" hidden><h2>Thermal view</h2><p id="thermal"></p></article></section>
+<details><summary>Display settings</summary><label><input type="checkbox" id="showWarnings" checked> Show fall-watch messages on this phone</label></details></main>
+<script>
+const el=k=>document.getElementById(k);
+let lastAlert='',watch=null,dismissed='';
+const warnings=el('showWarnings');
+try{
+ dismissed=localStorage.getItem('roomscope.dismissedWatch')||'';
+ warnings.checked=localStorage.getItem('roomscope.showWatch')!=='off';
+}catch{warnings.checked=true}
+warnings.onchange=()=>{
+ try{localStorage.setItem('roomscope.showWatch',warnings.checked?'on':'off')}catch{}
+ showWatch();
+};
+function showWatch(stale=false){
+ el('watch').hidden=!warnings.checked||!watch||watch.id===dismissed;
+ el('watchText').textContent=watch?(stale?'Last received · ':'')+watch.message:'';
+}
+el('dismiss').onclick=()=>{
+ if(!watch)return;
+ dismissed=watch.id;
+ try{localStorage.setItem('roomscope.dismissedWatch',dismissed)}catch{}
+ showWatch();
+};
+async function refresh(){
+ try{
+  const resp=await fetch('/api/overview',{cache:'no-store',signal:AbortSignal.timeout(2000)});
+  if(!resp.ok)throw Error();
+  const d=await resp.json();
+  for(const k of ['activity','activityNote','fix','detail','hr','hrAge','br','brAge','thermal','alert'])el(k).textContent=d[k];
+  watch=d.watch||null;showWatch();
+  lastAlert=d.alert||'';el('map').src=d.map;el('heat').hidden=!d.heat;if(d.heat)el('heat').src=d.heat;
+  el('visitor').hidden=!d.paused;el('alert').hidden=!d.alert;
+  el('status').textContent=d.online?'Reporting stations · '+d.online:'All stations offline';
+  el('view').hidden=!d.online;
+ }catch{showWatch(true);if(lastAlert)el('alert').textContent='Last received alert · '+lastAlert;el('view').hidden=true;el('status').textContent='Live overview unavailable. Check the Pi monitor and connection.'}
+ setTimeout(refresh,700);
+}
+refresh();
+</script></html>

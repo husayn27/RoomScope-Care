@@ -15,16 +15,27 @@ async function database(){
   req.onupgradeneeded=()=>{for(const k of ['models','trials','drafts'])req.result.createObjectStore(k)};
   return request(req);
 }
+function doorwayKeys(physical){
+  return [0,1,2,3].map(turn=>'roomscope.door.v1:'+JSON.stringify([physical,turn]));
+}
+function validDoor(c){
+  return Array.isArray(c?.door)&&c.door.length===2&&c.door.every(d=>Number.isFinite(d)&&d>0&&d<=6)&&typeof c.on==='boolean';
+}
 async function exportRoom(db){
   const tx=db.transaction('models'),models=tx.objectStore('models');
   const [keys,values]=await Promise.all([request(models.getAllKeys()),request(models.getAll())]);
   const rooms=keys.filter(k=>typeof k==='string');
   const calibration=JSON.parse(localStorage.getItem(calibrationKey)||'null');
   const installed=calibration?.installed || (calibration?.room && RoomPlan.legacy(calibration.room));
-  const layout=installed?RoomPlan.key(installed):rooms.length===1?rooms[0]:null;
+  const physical=installed?RoomPlan.key(installed):rooms.length===1?rooms[0]:null;
+  const staff=Object.keys(localStorage).filter(k=>k.startsWith('roomscope.staff.v1:')).map(k=>JSON.parse(localStorage.getItem(k))).filter(p=>p?.version===1&&JSON.parse(p.key.slice('roomscope.staff.v1:'.length))[0]===physical);
+  const savedTurn=localStorage.getItem('roomscope.thermal.turn.v1:'+physical);
+  const thermalTurn=['0','1','2','3'].includes(savedTurn)?Number(savedTurn):3;
+  const layout=staff.find(p=>p.key==='roomscope.staff.v1:'+JSON.stringify([physical,thermalTurn])&&rooms.includes(p.modelKey))?.modelKey||staff.find(p=>rooms.includes(p.modelKey))?.modelKey||physical;
   if(!layout||!rooms.includes(layout))throw Error('No saved model for the active room in this browser origin.');
   const trials=await request(db.transaction('trials').objectStore('trials').getAll());
-  const profile={schema:'roomscope-profile-1',layout,calibration,
+  const profile={schema:'roomscope-profile-1',layout,calibration,staff:staff.filter(p=>p.modelKey===layout),
+    thermalTurn,doors:doorwayKeys(physical).map(key=>({key,value:JSON.parse(localStorage.getItem(key))})).filter(d=>validDoor(d.value)),
     frozen:localStorage.getItem('care-freeze:'+layout)==='true',
     models:keys.map((key,i)=>({key,value:values[i]})).filter(x=>x.key===layout||Array.isArray(x.key)&&x.key[0]===layout),
     trials:trials.filter(t=>t.layout===layout)};
@@ -37,7 +48,7 @@ async function importRoom(db,p){
     !p.models.every(m=>(m.key===p.layout||Array.isArray(m.key)&&m.key[0]===p.layout)&&m.value.layout===p.layout)||
     !p.trials?.length||!p.trials.every(t=>t.layout===p.layout&&t.rows?.length===24))throw Error('Invalid RoomScope profile.');
   if(p.calibration){const plan=p.calibration.installed||RoomPlan.legacy(p.calibration.room);
-    if(RoomPlan.error(plan)||RoomPlan.key(plan)!==p.layout)throw Error('Room layout does not match calibration.');}
+    if(RoomPlan.error(plan)||RoomPlan.key(plan)!==p.layout&&!p.staff?.some(s=>s.key==='roomscope.staff.v1:'+JSON.stringify([RoomPlan.key(plan),p.thermalTurn??3])&&s.modelKey===p.layout))throw Error('Room layout does not match calibration.');}
   const tx=db.transaction(['models','trials','drafts'],'readwrite');
   const finished=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('The room already has data, or storage failed. Import canceled.'));});
   const store=tx.objectStore('trials'),draft=tx.objectStore('drafts').get(p.layout);
@@ -49,9 +60,25 @@ async function importRoom(db,p){
   await finished;
   if(p.calibration)localStorage.setItem(calibrationKey,JSON.stringify(p.calibration));
   localStorage.setItem('care-freeze:'+p.layout,String(p.frozen));
+  for(const s of p.staff||[]){
+    if(s?.version===1&&typeof s.key==='string'&&s.key.startsWith('roomscope.staff.v1:')&&s.modelKey===p.layout&&Array.isArray(s.examples))localStorage.setItem(s.key,JSON.stringify(s));
+  }
+  const physical=p.calibration?RoomPlan.key(p.calibration.installed||RoomPlan.legacy(p.calibration.room)):p.layout;
+  if(Number.isInteger(p.thermalTurn)&&p.thermalTurn>=0&&p.thermalTurn<=3)localStorage.setItem('roomscope.thermal.turn.v1:'+physical,String(p.thermalTurn));
+  for(const d of p.doors||[])if(doorwayKeys(physical).includes(d?.key)&&validDoor(d.value))localStorage.setItem(d.key,JSON.stringify(d.value));
+  localStorage.setItem('roomscope.staff.reference',p.layout);
   return 'Restored the model and '+p.trials.length+' trials. Open the caregiver dashboard.';
 }
 async function run(fn){let db;try{db=await database();message.textContent=await fn(db)}catch(e){message.textContent=e.message}finally{db?.close()}}
 document.getElementById('save').onclick=()=>run(exportRoom);
 document.getElementById('load').onchange=e=>{const f=e.target.files[0];if(f)run(async db=>importRoom(db,JSON.parse(await f.text())))};
+if(location.pathname==='/start')run(async db=>{
+  const response=await fetch('/seed');
+  if(!response.ok)throw Error('Room model missing. Restore a private profile and reopen /start.');
+  const seed=await response.json();
+  const current=await request(db.transaction('models').objectStore('models').get(seed.layout));
+  if(!current)await importRoom(db,seed);
+  location.replace('/station');
+  return 'Opening the room monitor…';
+});
 </script></html>

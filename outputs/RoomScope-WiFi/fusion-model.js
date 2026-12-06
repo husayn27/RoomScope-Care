@@ -80,8 +80,12 @@ function roomFusionModel() {
     const peak=Math.max(...logits),exp=logits.map(z=>Math.exp(z-peak)),sum=exp.reduce((a,b)=>a+b);
     return {x,h,positive,prob:exp.map(v=>v/sum)};
   }
-  function fit(train,kind){
+  function fit(train,kind,transfer){
     const m=init(train,kind,train.every(s=>s.e.w[2]===1)), random=seeded(371),order=train.slice();
+    if(transfer){
+      if(kind!==1||transfer.kind!==1||transfer.k?.length!==m.k.length||transfer.kb?.length!==m.kb.length)throw Error('Incompatible thermal filters');
+      m.k=transfer.k.slice();m.kb=transfer.kb.slice();
+    }
     const keys=['o','ob','h','hb','k','kb'];
     const grad={},first={},second={};
     for(const key of keys){grad[key]=new Float64Array(m[key].length);first[key]=grad[key].slice();second[key]=grad[key].slice()}
@@ -414,6 +418,6 @@ function roomFusionModel() {
     controls['Matched thermal']=bedModel(rounds,false);
     return {version:7,controls,folds,audit,model:bedModel(rounds,true),thermalControl:trained(rounds,1),results,n:data.length,rounds};
   }
-  return {labels,trialSize,windowSize,valid,encode,train,decision,predict:(m,rows)=>predictEncoded(m,encode(rows))};
+  return {fitThermal:(examples,transfer)=>fit(examples,1,transfer),labels,trialSize,windowSize,valid,encode,train,decision,predict:(m,rows)=>predictEncoded(m,encode(rows))};
 }
 if(typeof module!=='undefined')module.exports=roomFusionModel;

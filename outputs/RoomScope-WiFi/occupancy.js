@@ -319,6 +319,6 @@ const RoomOccupancy = (() => {
       return this.paused;
     }
   }
-  return {fit,evidence,Guard};
+  return {fit,evidence,Guard,regions};
 })();
 if(typeof module!=='undefined')module.exports=RoomOccupancy;

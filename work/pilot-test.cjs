@@ -1,0 +1,53 @@
+const assert=require('node:assert/strict');
+const R=require('../outputs/RoomScope-WiFi/safety.js'),P=require('../outputs/RoomScope-WiFi/room-plan.js');
+const g=new R.FloorGuard(),s={floorRow:5,uncertainSeconds:1},ctx={empty:false,uncertain:false};
+const obs=(y,height,moving,zone='outside')=>({shapes:[{y,height}],ranges:[1,2],radar:true,moving,zone});
+g.update(0,obs(2,5,true),s,ctx);
+for(const t of [200,400,600,800])g.update(t,obs(6,2,false),s,ctx);
+assert.equal(g.update(1100,obs(6,2,false),s,ctx).fall,true);
+assert.equal(g.update(1300,obs(6,2,false,'bed'),s,ctx).title,null);
+assert.equal(new R.FloorGuard().update(1500,obs(6,2,false,'unknown'),s,ctx).title,'Uncertain');
+assert.equal(g.update(3500,obs(6,2,false),s,ctx).fall,false);
+const room=P.legacy([3,3,1,1]);
+assert.equal(P.bedZone(room,{x:2,y:2,width:.5,depth:.5},[.9,.9]),'outside');
+console.log('PASS floor override, drop and settling, ambiguity, timing gaps and bed geometry');
+const Alerts=require('../outputs/RoomScope-WiFi/alerts.js').Engine;
+const alerts=new Alerts(),opts={repeatSeconds:2,offlineSeconds:1,stillSeconds:1,nightStart:22,nightEnd:6,returnSeconds:1};
+const visitor={paused:true,occupied:true,floor:true,online:{C:false},detail:['test']};
+alerts.update(0,visitor,opts);alerts.update(1100,visitor,opts);
+assert.ok(alerts.open['C offline']);assert.ok(alerts.open['Possible person on floor']);assert.ok(!alerts.open['No movement']);
+alerts.update(2100,{...visitor,floor:false},opts);assert.equal(alerts.open['Possible person on floor'].severity,'critical');
+const restored=new Alerts(alerts.serialize());assert.ok(restored.respond('Possible person on floor','acknowledged','operator',2200));
+assert.equal(restored.events.at(-1).actor,'operator');
+const vitals=require('../outputs/RoomScope-WiFi/pilot-vitals.js');
+const sample={online:true,mode:2,presence:1,motion:1,heartRaw:122,heartRawAge:300};
+for(const [v,ms,ok,want] of [[sample,0,true,'abnormal'],[sample,2100,true,'missing'],[sample,0,false,'missing'],[{...sample,heartRaw:230},0,true,'implausible']]){
+  require('assert').equal(vitals.assess('heart',v,ms,ok,{heartMin:60,heartMax:100}).state,want);
+}
+const partial=require('../outputs/RoomScope-WiFi/partial.js'),mkrows=n=>Array.from({length:8},(_,i)=>({a:[n,n*100,n*10],t:i*500}));
+const trained=partial.train([{rows:mkrows(1),label:6},{rows:mkrows(2),label:5},{rows:mkrows(1),label:0,split:'prospective'}]);
+require('assert').equal(partial.predict(trained,mkrows(1)).label,6);
+require('assert').equal(partial.predict(trained,Array(8).fill({})),null);
+const corroborate=require('../outputs/RoomScope-WiFi/safety.js').corroborate;
+require('assert').equal(corroborate(false,false,true,[1,90,0],[1,40,0]),'uncertain');
+require('assert').equal(corroborate(false,true,false,[0,0,0],[0,0,0]),'empty');
+const exposure=require('../tools/empty-exposure.cjs');
+require('assert').equal(exposure([{label:0,rows:[{t:1,x:'Walking'},{t:501,x:'Walking'},{t:1001,x:'Uncertain'}]}],'x').falseActivitySeconds,1);
+{
+const geometry=require('../outputs/RoomScope-WiFi/room-plan.js'),room=geometry.legacy([3,2,1,1]);
+require('assert').ok(geometry.drift(room,{...room,A:{...room.A,offset:1.05}})<=.1);
+require('assert').equal(geometry.drift(room,{...room,A:{wall:'bottom',offset:1}}),Infinity);
+}
+const study=require('../tools/study.cjs');
+const held={id:'x',round:1,split:'prospective',label:3,rows:mkrows(1)};
+assert.equal(study.grouped([held],'participant'),null);
+assert.throws(()=>study.score([held],[held]));
+const tm=require('../outputs/RoomScope-WiFi/temporal.js');
+const one=k=>Array.from({length:7},(_,i)=>i===k?.9994:.0001),seq=new tm.Sequence();
+seq.update(1000,one(4),'hmm');
+assert(seq.update(1500,one(3),'hmm').events.includes('Lying to sitting'));
+assert.equal(seq.update(3000,one(4),'hmm').events.length,0);
+const confidence=require('../outputs/RoomScope-WiFi/confidence.js');
+assert.equal(confidence.fit([{p:[.8,.2],label:0}],.95).threshold,null);
+assert.equal(confidence.stats([{p:[.8,.2],label:0}],1,.9).coverage,0);
+assert(confidence.scale([.9,.1,0],2)[0]<.9);

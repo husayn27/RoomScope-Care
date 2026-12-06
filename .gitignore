@@ -14,3 +14,8 @@ build/
 *.pyc
 __pycache__/
 .DS_Store
+
+*.zip
+*.sha256
+RoomScope-video-sensors-*.json
+RoomScope-tracking-*.json

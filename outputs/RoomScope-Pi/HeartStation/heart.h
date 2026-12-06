@@ -95,14 +95,28 @@ void reportHeartStation(void (*sendFrame)(const char *, size_t) = nullptr){
   const uint32_t now=millis(), heartAge=now-v.heartAt, breathAge=now-v.breathAt;
   bool fresh=v.mode>0 && now-v.at<7000;
   bool stable=fresh && v.mode==2 && v.presence==1 && v.motion==1;
-  char frame[512];
-  int size=snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"C\",\"boot\":%lu,\"vitals\":{\"sample\":%lu,\"heartAgeMs\":%ld,\"breathAgeMs\":%ld,\"activityVersion\":1,\"online\":%s,\"mode\":%d,\"presence\":%d,\"motion\":%d,\"heart\":%d,\"breath\":%d,\"bed\":%d,\"sleep\":%d,\"fall\":%d,\"stage\":\"%s\"}}\n",
+  char raw[195]="";
+#ifdef ROOMSCOPE_RAW_VITALS
+  auto reason=[&](int n,uint32_t age,int low,int high){
+    if(!fresh)return "offline";
+    if(v.mode!=2)return "mode";
+    if(n==-1 || n==0 || n==255)return "no_sample";
+    if(age>2000)return "stale";
+    if(!stable)return "unstable";
+    return n<low || n>high ? "implausible":"ok";
+  };
+  snprintf(raw,sizeof(raw),",\"heartRaw\":%d,\"breathRaw\":%d,\"heartRawAge\":%lu,\"breathRawAge\":%lu,\"stable\":%s,\"heartQuality\":\"%s\",\"breathQuality\":\"%s\"",
+    v.heart,v.breath,(unsigned long)heartAge,(unsigned long)breathAge,stable?"true":"false",
+    reason(v.heart,heartAge,30,200),reason(v.breath,breathAge,4,60));
+#endif
+  char frame[768];
+  int size=snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"C\",\"boot\":%lu,\"vitals\":{\"sample\":%lu,\"heartAgeMs\":%ld,\"breathAgeMs\":%ld,\"activityVersion\":1,\"online\":%s,\"mode\":%d,\"presence\":%d,\"motion\":%d,\"heart\":%d,\"breath\":%d,\"bed\":%d,\"sleep\":%d,\"fall\":%d,\"stage\":\"%s\"%s}}\n",
     (unsigned long)bedsideBoot,(unsigned long)v.at,
     stable && v.heart>=60 && v.heart<=100 && heartAge<=2000?(long)heartAge:-1L,
     stable && v.breath>=10 && v.breath<=25 && breathAge<=2000?(long)breathAge:-1L,
     fresh?"true":"false",fresh?v.mode:-1,v.presence<=1?v.presence:-1,v.motion<=2?v.motion:-1,
     stable && v.heart>=60 && v.heart<=100 && heartAge<=2000?v.heart:-1,stable && v.breath>=10 && v.breath<=25 && breathAge<=2000?v.breath:-1,
-    fresh?v.bed:-1,fresh?v.sleep:-1,fresh?v.fall:-1,v.stage);
+    fresh?v.bed:-1,fresh?v.sleep:-1,fresh?v.fall:-1,v.stage,raw);
   if(size>0 && size<(int)sizeof(frame)){
     Serial.write((const uint8_t*)frame,size);
     if(sendFrame)sendFrame(frame,size);

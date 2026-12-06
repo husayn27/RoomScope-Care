@@ -1,6 +1,16 @@
 # RoomScope activity validation
 
+**Development and prospective evidence.** The frozen five-class model scored 74/75 windows across the same five rounds used during design (thermal control 73/75). The later prospective recording contains one seated trial: 3/3 windows correct. It covers one posture, one room and one person. Neither number estimates fall sensitivity or performance in a new room.
+
 December 5, 2026 · One room, one sensor layout
+
+## Pi phone overview update, December 6
+
+The descent watch requires a measured downward thermal transition and corroborating radar evidence for a possible fall. Loss of thermal contact on its own enters a tracking check. An out-of-view stationary echo near the calibrated doorway cannot confirm a fall. A corroborated exit pauses tracking and a corroborated return resumes it. The phone can dismiss the current watch message locally. A new event or escalation is displayed again. The phone also has a persistent display switch for fall-watch messages. Other alarms remain visible.
+
+The saved standing-to-floor clip triggered at 8.856 s from recording start. The saved walk to the doorway ended at the door without a possible-fall alert. The latter clip includes a temporary contact check before the doorway ranges settle. These are development recordings. Prospective falls, complete exits under wall power and the false-alarm rate per occupied hour remain unmeasured.
+
+On the phone, an accepted bedside estimate can remain visible for up to 10 s from acquisition during continuous corroborated stillness. Its age appears when fresh data stops. This is historical display time. It does not increase the sensor's measurement rate or count as evidence for an abnormal-vitals alert. Current accuracy and live measurement availability after this change remain unmeasured.
 
 ## Current model
 
@@ -154,3 +164,184 @@ All 25 archived empty/solo controls had zero false pauses on round-held-out repl
 ## Caregiver vital-sign display at handoff
 
 An empty-room replay contained 46 plausible C1001 heart-rate values in 120 labeled samples. None of the 46 had corroborating single-person thermal and room-radar evidence when the corresponding round was held out of the thermal reference. This is a replay result in one room. The caregiver overview now also requires a stationary activity, live coverage and a fresh measurement after confirmation. The earlier availability figures above describe previous display behavior. The activity estimator can still report walking in an empty room.
+
+## Stage 1 · Independent floor rules
+Opt-in floor monitoring uses room-coordinate bed bounds, both radar range bands and connected thermal regions in display orientation. A drop in centroid and image height with radar motion followed by settling suggests a possible fall. Ambiguous low posture and unfamiliar estimates remain uncertain. Mat and intentional floor recording protocols are available in experimental settings. No labeled floor events exist in the frozen profile. Synthetic trajectories exercise precedence, bed exclusion and gaps. Physical sensitivity, camera placement and thresholds require measurement.
+
+## Stage 2 · Alerts
+Optional room-scoped alert ledger retains unacknowledged events until a named response. Local clock hours define night; detected exits start the return timer. Room-level floor, fall and offline checks continue during visitor pause. Audio requires a user gesture, notifications require permission, HTTPS webhook delivery depends on network and endpoint CORS. Browser monitoring requires a running tab. Repeat and visitor logic exercised synthetically; end-to-end nurse notification delivery and clinical alarm burden unmeasured.
+
+### Stage 3 · opt-in raw vitals
+Build with ROOMSCOPE_RAW_VITALS=1 and enable experimental vitals in Room setup. Legacy fields retain their original meaning. A separate raw channel retains even implausible returned bytes for inspection. Presence, motion, freshness and attribution gates precede display. Plausibility limits are engineering filters, and values outside DFRobot's specified measurement range have unknown accuracy. Normal limits default to 60–100 bpm and 10–25/min, with a 15 s alert delay. Capture with experimental vitals enabled. Run python3 tools/reference-vitals.py CLIP.json REFERENCE.csv [--offset-ms N] with utc_ms,heart,breath columns. Each reference point is matched at most once per channel. Bench accuracy, sustained abnormal alert sensitivity and limits of agreement are unmeasured.
+
+### Stage 4 · missing sensor replay
+
+Enable “Use available sensor models” for a seven-class exemplar model, fitted on development clips for the available modalities. Legacy full fusion has priority. Unknown classes require labeled examples. C fall mode contributes presence/motion only. Every included stream needs distinct fresh observations within 500 ms. Scores are reduced for incomplete masks. For each held-out development round the same sensor was removed from training features and test features. Correct counts include abstentions as misses. Prior inference blocked every incomplete mask. Live dropout recovery and seven-class generalization remain unmeasured.
+
+|Available channels (q = thermal)|Correct / windows|Accepted|
+|---|---:|---:|
+|a|31 / 73|42|
+|b|43 / 73|54|
+|a+b|36 / 73|49|
+|q|56 / 73|62|
+|a+q|36 / 73|43|
+|b+q|63 / 73|64|
+|a+b+q|54 / 73|60|
+|c|1 / 73|3|
+|a+c|32 / 73|52|
+|b+c|42 / 73|58|
+|a+b+c|39 / 73|56|
+|q+c|54 / 73|62|
+|a+q+c|41 / 73|54|
+|b+q+c|57 / 73|65|
+|a+b+q+c|48 / 73|62|
+
+### Stage 5 · empty-room activity
+Enable “Require agreement before showing activity” to gate activity and vitals using fresh single-occupancy, thermal and radar observations. Empty, disagreement and missing input are distinct. Floor/fall rules take precedence. Export occupancy decisions in setup. Record confirmed empty long sessions using the five new hard-negative protocols, enable corroboration, then run node tools/empty-exposure.cjs CLIPS... for paired false activity episodes/hour and seconds. No long, time-aligned empty runs with both outputs have been supplied; before/after room rates remain unmeasured.
+
+### Stage 6 · room placement
+“Allow small station moves” remembers the current training geometry and thermal rotation. Same-wall displacements and dimension changes up to 0.10 m reuse that profile with a revalidation warning. Changed walls or thermal rotations require a separate calibration. Floor safety is computed in room metres using current anchors. A setup shortcut leads to the two-mark calibration: fit two radar biases at one mark, then retain the change only if a second mark improves RMS range error by over 1 cm. “Lock layout for demonstration” prevents installation edits. The system has no sensor measuring mount tilt. No measured repositioning or second-room transfer trial has been supplied.
+
+### Stage 7 · recording-level study
+Enable study metadata. Assign a pseudonymous participant, room, session and layout; freeze the split before capture. Prospective recorder exports are reserved for evaluation and are rejected by the experimental training importer. Run node tools/study.cjs PROFILE [CLIP.json ...] for round, participant and room folds, seven rows of class counts and an eighth abstention column. The N=0,1,2,5,10 adaptation curve requires independent target-room development and prospective recordings. Historical missing participant/room IDs are omitted from those folds.
+
+Recruit 5–8 consenting adult volunteers across two rooms. In each room collect independently started sessions on different days. Counterbalance empty, walking, standing, chair, bed edge, lying on bed and on floor. Record intentional lowering, bending, sitting on floor, visitors crossing/overlapping and exits. For abrupt fall scenarios use a mannequin or qualified simulation team with a mat and spotter; do not ask residents to fall. Mark onset, floor contact, recovery, bed crossings, orientation, room geometry, session clock and reference-device times. Reserve entire participants/sessions as appropriate for prospective evaluation. Participant-out and room-out performance remain unmeasured.
+
+### Stage 8 · temporal comparison
+Enable 24-second causal HMM smoothing or import weights from tools/sequence-eval.cjs OUTPUT.json PROFILE [CLIPS...] and enable the temporal CNN. The dilated 1-D convolution trains on out-of-round development emissions. Each clip resets state, as do gaps and visitor pauses. Posture and bed crossings enter the alert evidence log; geometry still gates the night alarm. These data are short, predominantly steady postures. Transition recall and latency and flicker during natural room use remain unmeasured.
+{"raw":{"flips":0,"observedSeconds":0,"flipsPerMinute":null,"correct":0,"total":0},"hmm":{"flips":0,"observedSeconds":0,"flipsPerMinute":null,"correct":0,"total":0},"cnn":{"flips":0,"observedSeconds":0,"flipsPerMinute":null,"correct":0,"total":0}}
+
+### Stage 9 · thermal transfer experiment
+Local files only. Run python3 tools/coventry.py DIRECTORY MANIFEST.json SOURCE.json, then node tools/pretrain-thermal.cjs SOURCE.json PROFILE [CLIPS...]. Manifest is a JSON array; each entry has file, label (matched 0–4), participant, session and columns (64 ordered header names or zero-based indices for a single view). Use header:false for headerless files, optional delimiter. Supply contiguous 10 Hz Celsius frames. Five frames average to one 2 Hz sample. Do not mix orientations, people or incompatible source classes into a single recording. The transfer run initializes the thermal convolution filters from source training and retrains the classifier on target development clips only. The prospective target set stays separate. The 0/1/2/5/10 comparison requires the actual Coventry files. Loader tested with generated CSV; no source corpus or transfer accuracy is represented as measured. Coventry uses the Grid-EYE family; identical sensor variant and mounting should not be assumed.
+
+### Stage 10 · calibrated confidence
+Run node tools/calibrate.cjs OUTPUT.json 0.90 PROFILE [DEVELOPMENT_AND_TEST_CLIPS...] then import the JSON and enable “Require calibrated confidence for activity”. Each sensor mask gets its own temperature fitted to out-of-fold development predictions. Select maximum empirical coverage meeting the target with at least five windows; otherwise abstain. Report includes ECE and the development coverage/accuracy curve and prospective results separately. Calibration is bound to training content and layout. It applies to the window classifier, taking precedence over smoothing; floor/fall rules remain independent. A target refers to the calibration data only.
+
+### Local USB pilot comparison
+
+All pilot switches default off. Browser/Node use built-ins and tools use the Python standard library. Regression replay exercises all 624 saved sensor rows with missing geometry and thermal dropout. The original window scorer accepts eight rows irrespective of elapsed time. The prospective chair clip has roughly 1 s intervals; it produces three **legacy** decisions but zero eligible new 2 Hz windows. The new temporal and calibration pipelines have no prospective result yet.
+
+|Development comparison|Before|After|
+|---|---:|---:|
+|Thermal-only during dropout|No legacy estimate|56 correct / 73 eligible|
+|Radar B + thermal during dropout|No legacy estimate|63 correct / 73 eligible|
+|Raw to HMM · flips, held-out development rounds|11.05/min|3.68/min|
+|Raw to HMM · correct, held-out development rounds|303/416|292/416|
+|Raw to CNN · flips, held-out development rounds|11.05/min|3.68/min|
+|Raw to CNN · correct, held-out development rounds|303/416|263/416|
+|Full-mask ECE, out-of-fold development (temperature selected on these predictions)|0.086|0.105|
+
+Flicker is measured within labeled recordings; gaps reset the sequence. The existing clips are shorter than the full temporal context. Long natural transitions, real floor/fall recall, empty false alerts/hour, vitals reference agreement, separate people/rooms and Coventry transfer remain open.
+
+### Defaults and commissioning
+
+|Setting group|Defaults|
+|---|---|
+|Floor and uncertainty|Off; thermal row 5, 20 s; bed rectangle unset (0,0,0,0 m)|
+|Alerts|Off; sound and notifications off, webhook blank; repeat 60 s, offline 10 s, inactivity 900 s; night 22:00–06:00, return timeout 600 s|
+|Resident vital estimates|Off; heart 60–100, breathing 10–25, abnormal delay 15 s|
+|Partial inference and corroboration|Both off|
+|Layout tolerance and lock|Both off; tolerance 0.10 m|
+|Study and research recording|Off; participant, session and room blank; prospective off|
+|Temporal, temporal CNN, confidence calibration|All off; HMM 24 s; CLI accepts accuracy target, e.g. 0.90|
+|Thermal transfer|Local CLI only, no automatic download or installation|
+
+For first live check, enable raw vitals only. In setup, confirm **Station C · raw firmware confirmed · C1001 responding**, then compare a still seated interval with an empty-room interval. For floor monitoring, enter the measured bed rectangle, verify camera orientation and the floor row and capture an empty reference. Browser alerts run while the dashboard is executing. An unattended installation needs independent supervision for browser/host outages and delivery testing.
+
+### New-room installation and simulated transfer
+
+Open Room setup → Check installation coverage to preview the draft dimensions and A/B/C placements without saving a new layout. To enforce a distance limit on **Save room setup**, enable “Require all room corners inside dual radar range when saving” in Experimental monitoring settings. Default off. The nominal cap defaults to 5 m and can be reduced to the actual configured usable range. This guard checks the exact farthest floor corner from each radar. It is only a necessary horizontal-distance condition. Less than 5 m of horizontal separation can still yield a longer slant range.
+
+The footprint samples 50 × 50 cell centers with level inward-facing mounts, identical wall-normal headings for B’s thermal and radar, nominal radar half-angle 60°, thermal half-angle 30°, empty line of sight and a 7 m thermal presence ceiling. Posture recognition, crossing angle, ambiguous range intersections, sensor height/tilt, furniture, shadows, reflections, air flow and wireless interference are outside this geometric calculation. The C-to-chest control takes a separately measured straight-line distance; check both chair and bed. No vitals estimate is guaranteed inside the nominal distance. The floor-plan preview does not certify an installation or change the live classifier.
+
+|Room, metres|Farthest from A / B|Both radar footprints|Both plus thermal|
+|---|---:|---:|---:|
+|3.04 × 2.438|3.03 / 3.28 m|75%|59%|
+|4 × 3|3.82 / 4.27 m|75%|61%|
+|5 × 4|4.98 / 5.39 m|74%|58%|
+|6 × 4|5.35 / 6.32 m|60%|50%|
+
+**Frozen model stress test.** Run node tools/room-transfer.cjs PROFILE.json. These are sensitivity results for the saved classifier, separate from the historical 74/75 grouped development result. All 25 development clips were seen during development. The later seated recording is reported separately in the JSON. Its slower cadence was accepted by the original eight-row classifier; it cannot establish four-second prospective performance. Physical test-room recordings used: zero.
+
+Each range-scale scenario assumes all room dimensions, sensor-to-target distances and wall offsets scale uniformly. The model keeps the original radar states, Wi-Fi and bedside features. Thermal stress shifts the measured array one column and reduces contrast about the frame median to 75%; exposed pixels use that median. This represents one camera/viewpoint perturbation. No images or echoes were rendered from a second room. The conservative replay excludes an entire window when any active range exceeds the test cap. Such windows can reflect clutter and cannot be interpreted as a missed person or a confirmed empty room. The replay evaluates the frozen model decision only; visitor gating, alerts, fallback inference and caregiver-level outcomes require separate room tests.
+
+|Development condition|Correct|Wrong|Model abstained|Outside range test|
+|---|---:|---:|---:|---:|
+|Original inputs, no nominal cap|75|0|0|0|
+|Original inputs, 5 m cap|55|0|0|20|
+|Distances ×1.25, 5 m cap|33|0|0|42|
+|Distances ×1.5, 5 m cap|26|0|0|49|
+|Thermal shift and lower contrast, 5 m cap|39|4|12|20|
+|Distances ×1.25 and thermal change, 5 m cap|19|4|10|42|
+
+**Intended replication test.** Choose a second nursing-home room with the same bed, chair, doorway and station arrangement. Keep the reference model frozen and record which minor adjustments were needed. In that matching room, measure chest distances and independently mark the doorway, bed edge, chair and an open floor point. Check radar location error and fraction of time localized at each. Test slow departures, warm empty bedding and a seated visitor. Record both successful detections and unknowns, with session boundaries, cue times, sensor availability and true occupancy. Freeze the model and keep this test set separate before using additional clips for calibration. An installation passes a capability only after it meets predeclared coverage, error and latency goals at its required locations.
+
+Hardware references: [Hi-Link LD2410C manual](https://atta.szlcsc.com/upload/public/pdf/source/20240914/B05FAB673DEA8E2DA4942DF421E9CC23.pdf), [Panasonic AMG8833](https://industrial.panasonic.com/ww/products/pt/grid-eye/models/AMG8833), [Adafruit breakout](https://www.adafruit.com/product/3538), [DFRobot SEN0623](https://wiki.dfrobot.com/sen0623).
+
+## Staff installation and guided calibration
+
+Room setup shows the width, depth and a floor-plan preview. The A card identifies the LD2410C, B identifies the AMG8833 and second LD2410C, and C identifies the C1001. Select the actual wall and enter the distance to the sensor centre from the corner named on the card. The map and measuring instructions follow each edit. Saving uses the same RoomPlan coordinates as localization. Changing dimensions alone preserves the measured station offsets. Detailed instrumentation remains in the research view.
+
+Calibration is opt-in. Ten cues alternate 20 seconds of preparation with 12 seconds of aligned readings, about 5 minutes 20 seconds at nominal cadence. First-pass examples cover empty, walking, standing, sitting and bed lying. A separate pass checks each activity again. Background tabs and visitor pauses interrupt collection. A temporary timing gap discards the incomplete four-second window. Staff can retry a step or cancel without replacing the saved profile. Whole-room range screening assumes the configured mounts, and the procedures assume the reference furniture arrangement.
+
+The candidate blends at most 28% of a radar-plus-thermal example vote into the base probabilities. Three four-second windows per check activity give 15 nominal checks. Promotion requires a gain in total correct decisions, no class regression, and at least two correct per class. A usable activity check requires at least 12/15 overall and two per class. A thermal-background update requires correct heat presence or absence on 75% of check samples in every class and no per-class loss. The profile is specific to the measured layout, rotation and base model. Runtime visitor and vitals gates continue to apply. These thresholds are engineering choices.
+
+| Comparison | Before | Applied result |
+|---|---:|---:|
+| Constructed ambiguous standing case, 15 synthetic check windows | 12/15 | 15/15 |
+| Six complete development-round pairs, with repeated check windows | 90/90 evaluations | 90/90 evaluations |
+
+Four additional round pairs were excluded for timing gaps. The historical rounds were used in base model development. These reused evaluations do not estimate generalization. The staff page, saved placement measurements and first countdown were checked in Chrome on the connected Mac. A full physical staff walkthrough, later-day performance, transfer to another room, clinical accuracy and changes in visitor or fall performance are unmeasured.
+
+## Private Pi 5 migration kit
+
+The local deployment runs the same activity dashboard and sensor gates in a single Chromium process on the Pi. A separate phone interface reads its latest results. The loopback service owns the private profile and raw station frames. The phone view expires if publishing stops. The packet bridge uses receiver timestamps and ignores duplicate HTTP observations.
+
+The Mac regression suite passed with the saved profile. In a local browser rehearsal, the version 7 model restored, an existing seated clip replayed as three UDP station streams reached the eight-sample classifier, and the phone endpoint returned “Sitting upright”. After the streams stopped the reporting stations cleared. One earlier browser rehearsal did not assemble a complete window. Continuous acquisition on Raspberry Pi OS, the headless Chromium service, hotspot reconnects, display latency, real phone behavior, and real visitor / empty-room behavior after cutover remain unmeasured. Four firmware variants compiled for Arduino-ESP32 core 3.3.2. Boards were not flashed in preparation.
+
+## Historical experiment · thermal disappearance with the floor out of camera view
+
+This optional single-person check compares the direction of the last visible warm region with continued stationary radar presence and the two ranges recorded at the doorway. It operates separately from the activity classifier. A downward trace followed by stationary radar presence near the last location can raise “Possible fall”. A trace approaching the doorway followed by both radars clearing can support an exit. A known bed location suppresses the descent alert. Neither a missing frame nor losing a warm patch alone establishes a fall. Disappearance without a resolved explanation raises a room-check alert after 5.5 seconds of fresh observations. Exit evidence does not set the room occupancy count. Previously raised alerts require staff acknowledgement or dismissal.
+
+| Check | Previous behavior | With thermal-loss checks |
+|---|---|---|
+| Synthetic downward trajectory disappearing below camera coverage, then stationary radar | Existing thermal floor rule needs a visible low region | Possible fall |
+| Synthetic doorway approach followed by the room radars clearing | No doorway-specific comparison of disappearing heat | Exit signature observed |
+| Thermal disappearance without directional evidence or a clear exit | No alert specific to this event | Location uncertain, check room |
+| Replay of 26 existing development or activity-check clips, 624 samples | These clips have no annotated fall or exit | Four clips triggered a preliminary check, zero produced a thermal-loss alert |
+
+Regression tests also exercise missing data, renewed visibility, doorway range order, descent near the doorway, persistent bedside presence, camera rotation, setup and alert acknowledgement. Archive replay used the saved empty-room reference and had no measured doorway mark. This does not establish fall sensitivity, exit specificity, latency in the installed room, false alarms per hour or clinical suitability. The original activity accuracy does not measure this behavior. Starting outside the view, abrupt loss between frames, visitors, occlusion and radar blind spots can leave a fall unobserved. The prototype cannot replace staff observation or an established fall-alert system.
+
+### Historical diagnostic for a missed thermal-loss event
+
+Room setup offers a 20-second labeled sensor check for a normal chair sit or a normal exit. A separate detector instance records the oriented thermal regions, paired ranges, timing, motion, qualified descent, stationary duration and candidate outcome alongside the raw thermal and radar samples. The download includes the layout, doorway mark if available, enabled state and thermal background. Starting a recording does not arm or retrain the detector. An operator-flow regression checks export and replay evidence with the feature off. These controls cannot establish sensitivity to actual falls. The reported missed event has no exported sensor trace available for attribution.
+
+## Current release · supervised room tracking check
+
+The operator dashboard no longer evaluates or publishes the experimental fall or floor rules. The old doorway opt-in is ignored. Existing active alerts from that feature are retired with a timestamp in the historical log. Other room alerts retain their prior state. The phone mirrors the operator dashboard.
+
+The replacement is a supervised 20-second recording available in Room setup. The first five seconds establish a standing reference. The final 3.5 seconds summarize thermal visibility and radar presence. A rapid downward change seen across multiple frames is reported as an observation. Missing samples, multiple warm regions, station changes and conflicting evidence can produce an inconclusive result. Saved JSON contains the expected action, the observed result and sensor readings. The check does not train on the operator's selected action.
+
+Automated checks cover lower posture, disappearing heat with remaining radar presence, clearing both sensors, conflicting bedside presence, transient image changes, offline data, visitor pauses, export and retired-alert history. Replaying 26 shorter historical recordings with their actual endpoints produced 13 continued-visibility observations and 13 inconclusive results. These recordings lack labels for the new chair and doorway protocol. Physical results for the revised check and fall-detection performance are unmeasured.
+
+### Seated-reference transfer experiment
+
+The experimental test in Room setup uses five seconds of seated thermal and radar observations as its local reference. A sustained rise, rapid descent below that reference with radar motion, and a continuously visible low target with stationary radar at a compatible range can yield a possible-fall pattern. The test can also recognize a return to the chair reference. Missing floor coverage, dropout or conflicting evidence can leave the outcome inconclusive. Results stay in the trial and its export. The caregiver alert engine is never invoked by the trial.
+
+The synthetic inputs exercise a positive descent, ordinary return to the chair, disappearance below the camera and interrupted streams. The same rule runs on guided recordings and can be replayed offline on an exported JSON. Room setup includes a clearly labeled synthetic positive example. Live dashboard video recording can now save a companion sensor trace. Earlier videos contain no companion stream. No newly recorded fall or transfer has yet been verified with this detector. Sensitivity, false alarms per hour and transfer across rooms are unmeasured.
+
+### Thermal orientation
+
+The setup preview uses station B's rendered thermal canvas. Both rotation controls change the same coordinate transform used by the movement check. Manual corrections are stored per room layout and included in new private profile exports. Untouched layouts use the previous 270° rotation. Regression tests cover persistence, room isolation and image-to-detector coordinate agreement for all four rotations.
+
+The 84-sample chair trace from December 6 remained inconclusive under the seated-transfer rule at all four rotations. Comparing the early reference with seconds 6–9.5 at its recorded orientation, the median vertical position of the four hottest raw cells moved from row 3.5 to row 2.0 (row 0 at top). The selected warm region's centroid moved less than one row. These features measure different aspects of the image. The clip has no independent orientation or posture markers. Mount orientation and fall sensitivity cannot be established from it.
+
+### Bedside display timing on the Pi
+
+A corroborated bedside interval now starts on the sensor observation. A pulse acquired during that interval can reach the display on the next repaint. A new interval invalidates the old held reading, including when bedside contact disappears between repaints. In the ordinary display, an uncertain or unavailable posture can show a measured rate when both room radars have fresh stationary-only returns and the existing single-person thermal, radar and bedside checks pass. An explicit walking estimate, absent bedside target, visitor pause or empty room continues to suppress it. Synthetic regressions cover each of these branches. Live seated availability and accuracy against a reference device after deployment remain unmeasured.
+
+### Verified Pi deployment and bedside follow-up, 6 December 2026
+
+The Pi installer observed radar A, radar and thermal B, bedside C and a full inference window. The phone accessed the Pi-hosted view. After the bedside timing update, a 30-second physical check recorded 33 separate C acquisitions in sleep mode, all with presence. Eight were stationary and all eight contained a qualified heart rate. The phone-view endpoint had a number on 8 of 85 polls, including any explicitly labeled last readings. The most frequent blank-state reason was movement detected. Acquisition and display denominators differ. Stillness classification against labeled motion, agreement against an independent pulse device, long-term uptime and generalization remain unmeasured. Earlier deployment-pending notes above describe the stage when they were written.
+
+A synthetic sustained descent in the bed zone bypassed the low-shape warning branch as designed, but still triggered a possible-fall warning through a separate descent path. Bed-zone evidence does not exclude every bed-transfer false alarm. This release preserves the behavior on the deployed Pi.
