@@ -1,6 +1,6 @@
-# Install this room on Raspberry Pi 5
+# Install RoomScope Care on Raspberry Pi 5
 
-Use a private RoomScope-Pi5-Current.zip for this installation. To create one from GitHub, follow the source-build instructions below. It contains the frozen room model, local trial data and the Wi-Fi passphrase for these boards. Keep the kit off public repositories. The current export has 26 trials and the saved 3.04 × 2.438 m layout. Staff calibration profiles transfer when present.
+Start with the [source-build steps](#build-a-private-kit-from-this-repository) to create a private kit with your room profile and hotspot passphrase. If you already have a kit for your installation, begin below.
 
 ## On the Pi
 
@@ -23,7 +23,7 @@ Join **RoomScope-Pi** on the phone using the key in the kit's `outputs/RoomScope
 
 ## Connect the stations
 
-Power A and B normally. Both firmware roles are built for the bundled hotspot. Check the named stations on the phone. The existing USB-only C firmware needs the matching wireless C image. Use C for sensor TX → ESP32 RX2/GPIO16 and sensor RX → TX2/GPIO17. Use C26 for sensor TX → GPIO26 and RX → GPIO27. The original private kit includes both images. A source-built kit includes them only with --include-firmware. The room-facing heart sensor operates in sleep mode. Changing C1001 hardware mode over Wi-Fi is outside this release.
+Use wall power for the provisioned ESP32s. Check the named stations on the phone. If C is running USB-only firmware, install the wireless image that matches its wiring. Use C for sensor TX → ESP32 RX2/GPIO16 and sensor RX → TX2/GPIO17. Use C26 for sensor TX → GPIO26 and RX → GPIO27. Build the kit with `--include-firmware` to include these images. The bedside radar operates in sleep mode.
 
 On the Mac, to update C on this kit only, close its dashboard connection, leave only that board attached to USB and run from the extracted kit:
 
@@ -37,15 +37,23 @@ Use C26 as the argument for the alternate wiring. The script identifies the stat
 
 On the Pi, check the services with `systemctl status roomscope roomscope-monitor`. Check for three actual feeds with `python3 tools/pi-status.py` from the extracted kit. For startup errors use `journalctl -u roomscope -u roomscope-monitor -b -n 80`.
 
-To run the full staff setup, use a Pi desktop terminal as the ordinary account that ran sudo during installation. The following closes the background owner, opens the same Chromium profile and restarts background monitoring when the window closes:
+### Room setup on a phone
+
+Join the sensor hotspot and open **Room setup** from the overview, or open `http://10.42.0.1:8780/setup`. Enter the dimensions and A/B/C wall positions, then save the layout. The preview shows the positions you entered. The Pi stores the active layout in its RoomScope Chromium profile.
+
+Open **Guided calibration** with a staff member present and keep the page visible. The Pi supplies the prompts and countdowns for two passes through five activities. A missing sensor or a disconnected setup screen can pause a step. Retry that step when ready. The Pi checks the second pass before saving a room-specific adjustment. Any device connected to the private sensor hotspot can operate these setup controls.
+
+For the wireless acceptance check, verify all three stations with the laptop disconnected. Observe one seated interval, an empty interval and a visitor entering and leaving. Briefly power down one station, check its loss indication, and restore it. Reboot the Pi and verify the phone link and saved layout.
+
+### Optional operator checks
+
+The phone provides layout and guided calibration. For thermal orientation, recording or replay on the Pi, open the operator view from a Pi desktop terminal as the installation user. Close the operator window before restarting background monitoring.
 
 ```bash
 sudo systemctl stop roomscope-monitor
 /opt/roomscope/monitor.sh --desktop
 sudo systemctl start roomscope-monitor
 ```
-
-Use **Room setup**, check each station's wall and offset, then run guided calibration. On an SSH-only install the bundled reference profile works without completing this step. To verify cutover, check all three roles with the laptop disconnected, one seated trial, an empty interval and one complete visitor entry and exit. Briefly power down one board, confirm the loss indication, then restore it. Reboot the Pi and confirm the same phone link and saved layout. Until these checks pass, use the Mac setup as the working baseline. This is a prototype with same-room development evidence.
 
 ### Check the installed tracking coverage
 
@@ -54,13 +62,6 @@ Open **Room setup → Test room tracking** on the operator dashboard. Select a c
 For a seated-reference trial select **Seated → standing → seated**. Follow the countdown to spend five seconds seated, five standing and ten back in the same chair. **Replay simulated descent** runs the detector on example signals. **Save sensor trace** exports a completed trial. After recording a live overview video, its separate **Save sensor trace** button exports a matching JSON. Use `node tools/assess-transfer.cjs <trace.json>` to replay a trace that began with five seconds seated. No deliberate fall is needed.
 
 **Room setup → Thermal orientation** shows the live station B image. Raise a hand within view. If the warm spot travels down, select **Flip 180°** and check again. Use the 90° control for sideways motion. Rotation is saved for this layout. Set it before recording or calibrating and export a fresh room profile to carry a confirmed rotation to another host.
-
-
-### Room setup on a phone
-
-Join the sensor hotspot and open **Room setup** from the overview, or open `http://10.42.0.1:8780/setup`. Enter the dimensions and A/B/C wall positions, then save the layout. The preview shows the positions you entered. The Pi stores the active layout in its RoomScope Chromium profile.
-
-Open **Guided calibration** with a staff member present and keep the page visible. The Pi supplies the prompts and countdowns for two passes through five activities. A missing sensor or a disconnected setup screen can pause a step. Retry that step when ready. The Pi checks the second pass before saving a room-specific adjustment. Any device connected to the private sensor hotspot can operate these setup controls.
 
 ## Build a private kit from this repository
 

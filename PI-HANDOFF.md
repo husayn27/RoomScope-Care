@@ -1,14 +1,6 @@
-# Raspberry Pi 5 handoff
+# Hardware, firmware and sensor packets
 
-The private deployment kit now includes a Pi-hosted caregiver runtime and phone viewer. Start with [PI-QUICKSTART.md](PI-QUICKSTART.md). The sections below describe the earlier diagnostics starter and its data contract.
-
-## Standard-room deployment
-
-For the Pi application, keep the unit’s reference layout and frozen activity model separate from each room’s measured offsets, thermal background and coverage checks. The installer starts from the reference, confirms station walls and camera orientation, checks two radar marks and verifies the bed and chair. Reuse the model for a matching room after commissioning. The first replication trial should use a second room of the same type, keeping its check recordings out of training.
-
-## Original diagnostics starter
-
-The full caregiver UI and visitor state machine run in the USB Chrome dashboard. The Pi starter receives UDP packets from all three roles, provides a phone-accessible diagnostics page and exposes fresh raw frames for the new application. A Node process can load the same frozen model used by Chrome. The upgraded source and replay checks have been exercised on a development Mac. The deployed Pi 5 has since received all three wireless feeds and completed a full inference window. See the deployment observations in the validation log.
+The Raspberry Pi 5 hosts the receiver, activity inference and phone dashboard. Follow the [Pi installation guide](PI-QUICKSTART.md) to build the deployment kit and commission a room. The wiring below matches the tested installation.
 
 ## Hardware and station identities
 
@@ -47,23 +39,6 @@ arduino-cli upload --fqbn esp32:esp32:esp32 --port "$PORT" --input-dir build/C o
 
 Use `build/A` with `AutoStation` for A and `build/B` with `Station` for B. For the GPIO26/27 bedside wiring use `build-firmware.sh C26` and upload from `build/C26`. USB-only C firmware on the existing kit requires the wireless upgrade for untethered use. A and B require matching hotspot credentials. Compiled binaries embed the Wi-Fi key; the repository ignores them.
 
-## Bring up the receiver and open it on a phone
-
-On any development computer, `python3 outputs/RoomScope-Pi/pi/server.py` starts local diagnostics at `http://127.0.0.1:8780`. The real three-station UDP-to-HTTP test is `python3 tools/check-receiver.py`.
-
-On Raspberry Pi OS with NetworkManager and systemd, use an AP-capable interface. Keep SSH over Ethernet or a separate interface when changing Wi-Fi. The installer takes ownership of the chosen Wi-Fi interface and starts the hotspot.
-
-```sh
-cd outputs/RoomScope-Pi/pi
-nmcli device status
-# Create hotspot.key here with the same value used in the three private headers.
-chmod 600 hotspot.key
-sudo bash install.sh wlan0
-systemctl status roomscope.service
-```
-
-Join **RoomScope-Pi** on the phone and open **http://10.42.0.1:8780**. Replace `wlan0` with the actual AP interface if needed. Keep this development service on the private sensor network; its HTTP and UDP interfaces have no per-user authentication.
-
 ## Data contract
 
 `GET /api/frames` returns an object keyed by A, B and C. Each value is either null (missing or older than 1.2 seconds) or `{"ageMs": 40, "frame": {...}}`. The receiver uses its monotonic clock. All frames carry `station: "roomscope1"`, `id` and `boot`. A and B have a wrapping 32-bit `seq`; C identifies each sensor acquisition by `vitals.sample`, which repeats between sensor queries. `GET /api/state` is the older map diagnostics endpoint; its range array is in geometric order **B (right), A (top)**. Prefer named fields in the new app.
@@ -75,12 +50,8 @@ Join **RoomScope-Pi** on the phone and open **http://10.42.0.1:8780**. Replace `
 | A/B Wi-Fi | `link.role` is tx/rx. B supplies CSI `change` and `pairs`; use a valid receiver window with error 0 and at least three packet pairs. |
 | C bedside | `vitals` supplies online, mode, presence, motion, heart, breath, heartAgeMs, breathAgeMs and sample. A missing measurement uses −1. Sleep mode is 2. Presence 1 and motion 1 are the stationary target flags. |
 
-## Original caregiver port requirements
+### Classifier input
 
-1. Run inference once on the Pi. Import `loadClassifier(profile)` from `tools/infer-window.cjs`. It loads the active checkpoint and fits the same activity references from the original training rounds. Raw trial data stays on the Pi. The phone only needs the final display state.
-2. Follow `fusion-panel.js:update` to build synchronized rows every 500 ms. A row is `{q, a, b, c:[presence,motion,heart,breath], w}`. Eight accepted rows make the four-second model window. Use the receiver timestamps to reject stale inputs and handle resets and gaps. Repeated HTTP fetches of a single observation must not generate extra samples. The dashboard also collects a higher-rate B burst for brief motion gestures.
-3. Run `RoomOccupancy.evidence` and its stateful `Guard` on fresh paired reports at the station cadence. Port the ordering in `WiFiTrial.html:observeOccupancy` and `care.js:update`, including the visitor pause, clear-room handling and the final vital-sign gate. A C1001 heart-rate return alone can occur in an empty room. The Node replay helper returns an activity estimate, not a final caregiver state.
-4. Keep one supervisor and room state per room on the Pi. Persist the chosen geometry, active model version, calibration and visitor latch. Publish a sanitized caregiver snapshot for phones. The existing diagnostics page and `/api/frames` are development views.
-5. For the acceptance run, power all boards from the wall, unplug USB, and verify all three named roles. Check individual station loss/reconnect, a real empty-room interval, seated bedside readings, a visitor entering and leaving while the resident stays, and a phone refresh during a visit. Compare the new overview against the current USB dashboard or its recorded replays before switching the demonstration.
+The standalone classifier accepts a JSON array of eight temporally aligned rows. Each row contains `q` (64 thermal readings in sensor order), `a` and `b` (the radar triples above), `c` (presence, motion, heart rate, breathing rate) and `w` (Wi-Fi change or null). Example input generation and inference are in [the checkpoint test](work/checkpoint-test.cjs).
 
-The saved model classified 74/75 windows in five development rounds from one room. The matched thermal-only control scored 73/75. Windows within each recording are related, and these rounds informed model development. The later seated replay is a separate trial. Visitor merging, false walking in an empty room, and intermittent vital availability remain observed limitations.
+The live Pi aligns incoming frames before classification and applies occupancy and bedside checks before publishing the caregiver view. A single saved window can reproduce the base classifier output. The caregiver view also depends on recent history, room calibration and which sources are fresh.
