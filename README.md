@@ -2,11 +2,22 @@
 
 RoomScope Care is a single-room monitoring prototype for nursing homes. Three wall-powered ESP32 stations send measurements to a Raspberry Pi 5 over its private Wi-Fi hotspot. The Pi estimates where a person is, what they are doing, and when the readings can be attributed to one person. A caregiver can open the dashboard on a phone. Monitoring continues when the phone disconnects.
 
-## Run it
+## Reproduce the software checks
+
+With Git, Node 18+ and Python 3.9+ installed, run the following on a laptop. The checks use the published model and synthetic inputs and can run without sensors or a room profile.
+
+```sh
+git clone https://github.com/husayn27/RoomScope-Care.git
+cd RoomScope-Care
+bash tools/check.sh
+```
+
+The first check runs a four-second window through the frozen classifier and verifies that it returns five probabilities summing to one. Later checks exercise the station receiver, occupancy and bedside logic, and the Pi dashboard. A successful run exits with status zero. Repeating the recorded activity benchmark requires the original labeled trials.
+
+## Reproduce the room installation
 
 | Goal | Where to start |
 | --- | --- |
-| Check the software on a laptop | Run `bash tools/check.sh` from the repository root with Node 18+ and Python 3.9+. This exercises the published checkpoint, receiver, Pi runtime and dashboard logic using test inputs. |
 | Classify a four-second sensor window | Run `node tools/predict-checkpoint.cjs window.json` with eight aligned rows in the [documented format](PI-HANDOFF.md#data-contract). The [checkpoint test](work/checkpoint-test.cjs) gives a runnable synthetic example. |
 | Assemble and deploy the system | Follow the [wiring and firmware guide](PI-HANDOFF.md) and [Pi installation guide](PI-QUICKSTART.md). The complete caregiver runtime uses a locally collected room profile and hotspot credentials. |
 | Set up a room | On the Pi hotspot, open `http://10.42.0.1:8780/setup`. Enter room dimensions and station positions, then follow the guided calibration. Two passes through five activities take about 5–10 minutes. The second pass checks the proposed adjustment. |
@@ -30,8 +41,8 @@ The bedside display checks for a still target and corroborating room evidence. I
 
 | Test | Observation | Scope |
 | --- | --- | --- |
-| Five activities | Fusion classified **74/75** windows correctly. The matched thermal-only model classified **73/75**. | Five development rounds, one participant, one room. Each fold held out a complete round. These rounds informed the model design. |
-| Subsequent seated trial | Fusion and matched thermal each classified **3/3** windows correctly. | One prospective recording at the edge of the bed. Performance across other rooms and people remains unmeasured. |
+| Five activities | Fusion classified **74/75** windows correctly. | Five development rounds, one participant, one room. Each fold held out a complete round. These rounds informed the model design. |
+| Subsequent seated trial | The frozen fusion model classified **3/3** windows as sitting upright. | One prospective recording at the edge of the bed. Performance across other rooms and people remains unmeasured. |
 | Fall and exit | The standing-to-floor replay triggered at **8.9 s** from clip start. The doorway replay produced no fall alert. | Both were development clips. A synthetic descent onto the bed also triggered a warning. Field sensitivity and false alarms per hour remain unmeasured. |
 | Bedside availability | C detected presence on **33/33** acquisitions. All **8** acquisitions marked still had a qualified heart-rate estimate. | One 30-second physical check. The dashboard showed a number on 8/85 refreshes. Pulse accuracy requires a synchronized reference device. |
 | Wireless deployment | All three stations reported and the Pi completed a full inference window. | Observed on the Pi 5 with the phone dashboard. |
