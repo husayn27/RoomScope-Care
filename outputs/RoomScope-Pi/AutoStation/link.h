@@ -20,7 +20,7 @@ static QueueHandle_t spectra;
 static float previous[32],totalDelta;
 static uint32_t lastStamp,pairs,packetId;
 
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
 static uint32_t lastProbeAt;
 static void receivedProbe(const esp_now_recv_info_t *info,const uint8_t *data,int len){
   if(!info || len!=8 || memcmp(info->src_addr,senderMac,6))return;
@@ -68,7 +68,7 @@ static esp_err_t beginLink(){
  if(ROOMSCOPE_TX){
   e=esp_wifi_set_mac(WIFI_IF_STA,senderMac);if(e!=ESP_OK)return e;
  }
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
  e=esp_now_init();if(e!=ESP_OK)return e;
  e=esp_now_register_recv_cb(receivedProbe);if(e!=ESP_OK)return e;
 #else
@@ -100,7 +100,7 @@ static void pollLink(){
   }
   return;
  }
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
  findPi();
 #endif
  Spectrum f;
@@ -119,7 +119,7 @@ static void appendLink(char *out,size_t n){
  char value[24]="null";
  if(pairs>=3)snprintf(value,sizeof(value),"%.3f",totalDelta/pairs);
  snprintf(out,n,",\"link\":{\"role\":\"%s\",\"error\":%d,\"pairs\":%lu,\"change\":%s}",ROOMSCOPE_TX?"tx":"rx",int(linkStatus),(unsigned long)pairs,value);
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
  uint32_t last=__atomic_load_n(&lastProbeAt,__ATOMIC_RELAXED);
  size_t used=strlen(out)-1;
  snprintf(out+used,n-used,",\"peer\":%s}",last && millis()-last<1000?"true":"false");

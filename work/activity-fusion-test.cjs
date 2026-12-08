@@ -33,7 +33,7 @@ function recorder() {
 const sample=rows(1,1)[0];
 function tick(lab,now,options={}) {
   const board=(sensorFrame)=>({port:{},sensorFrame,t:now});
-  const A=board({radar:sample.a}),B=board({radar:sample.b,thermal:{qC:sample.q}});
+  const A=board({radar:sample.a,thermal:{qC:sample.q}}),B=board({radar:sample.b});
   const C=board({vitals:{online:true,mode:2,presence:1,motion:2,heart:-1,breath:-1}});
   if(options.stale)C.t-=1700;
   lab.update(now,A,B,C,null,'room',!!options.simulation);

@@ -4,7 +4,7 @@
 
 namespace thermal {
 static uint8_t address;
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
 static int sda=21,scl=22;
 #endif
 static uint32_t attempted, configured;
@@ -19,7 +19,7 @@ static bool writeRegister(uint8_t addr, uint8_t reg, uint8_t value) {
 }
 
 static void begin() {
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
   Wire.begin(sda,scl,100000);
 #else
   Wire.begin(21,22,400000);
@@ -32,7 +32,7 @@ static bool read() {
   const uint32_t now=millis();
   if(!address) {
     if(probed && now-attempted<1000) return false;
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
     if(probed){
       Wire.end();
       int prev=sda; sda=scl; scl=prev;
@@ -54,7 +54,7 @@ static bool read() {
     return false;
   }
   if(now-configured<1000) return false;
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
   // Each read fits within a 32-byte I2C transfer.
   for(unsigned first=0;first<64;first+=16){
     Wire.beginTransmission(address);

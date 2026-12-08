@@ -33,7 +33,7 @@ def main():
     files['private/room.json'] = profile
     files[str(PI/'hotspot.key')] = key.encode() + b'\n'
     if args.include_firmware:
-        for role, sketch in [('A','AutoStation'),('B','Station'),('C','HeartStation'),('C26','HeartStation')]:
+        for role, sketch in [('A','Station'),('B','AutoStation'),('C','HeartStation'),('C26','HeartStation')]:
             image = (ROOT/'build'/role/(sketch+'.ino.bin')).read_bytes()
             files[f'firmware/{role}.bin'] = image
             files[f'firmware/{role}.sha256'] = hashlib.sha256(image).hexdigest().encode()+b'\n'

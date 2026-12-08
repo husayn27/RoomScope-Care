@@ -10,7 +10,7 @@ const RoomCoverage=(()=>{
   }
   function point(plan,xy,limit=5){
     const radius=radarLimit(limit);
-    return {dual:['A','B'].every(id=>withinBeam(plan,id,xy,radius,60)),thermal:withinBeam(plan,'B',xy,7,30)};
+    return {dual:['A','B'].every(id=>withinBeam(plan,id,xy,radius,60)),thermal:withinBeam(plan,'A',xy,7,30)};
   }
   function room(plan,limit=5){
     const problem=geometry.error(plan);

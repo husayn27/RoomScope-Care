@@ -2,8 +2,8 @@
 const RoomPlan=(()=>{
   const ids=['A','B','C'],walls=['top','right','bottom','left'];
   const kits={
-    A:{name:'Room radar',parts:'ESP32 with one LD2410C radar',aim:'Point the radar into the room across the usual walking path.'},
-    B:{name:'Thermal camera and room radar',parts:'ESP32 with the square AMG8833 thermal camera and a second LD2410C radar',aim:'Face both sensors into the room. Give the camera a clear view of the chair and the side of the bed.'},
+    A:{name:'Thermal camera and room radar',parts:'ESP32 with the square AMG8833 thermal camera and a second LD2410C radar',aim:'Face both sensors into the room. Give the camera a clear view of the chair and the side of the bed.'},
+    B:{name:'Room radar',parts:'ESP32 with one LD2410C radar',aim:'Point the radar into the room across the usual walking path.'},
     C:{name:'Bedside breathing and heart sensor',parts:'ESP32 with one C1001 radar',aim:'Aim the radar at the chest in the usual resting position on the bed. Check the chair separately if it also needs bedside coverage.'}
   };
   function mountMeasurement(wall){

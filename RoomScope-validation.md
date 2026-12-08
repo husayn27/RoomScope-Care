@@ -1,5 +1,7 @@
 # RoomScope activity validation
 
+**Station names.** The current firmware and dashboard use A for radar plus thermal, B for radar only, and C for bedside sensing. The December 5–6 records below use the station IDs at acquisition (B carried thermal). Historical scores and recordings refer to that installation.
+
 **Development and prospective evidence.** The frozen five-class model scored 74/75 windows across the same five rounds used during design (thermal control 73/75). The later prospective recording contains one seated trial: 3/3 windows correct. It covers one posture, one room and one person. Neither number estimates fall sensitivity or performance in a new room.
 
 December 5, 2026 · One room, one sensor layout

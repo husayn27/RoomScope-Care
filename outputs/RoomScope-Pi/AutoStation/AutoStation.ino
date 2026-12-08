@@ -58,8 +58,8 @@ void discover(){
     delay(1);
   }
   if(camera || lastRadar){
-    role=camera?'B':'A';
-    isSender=role=='A';
+    role=camera?'A':'B';
+    isSender=role=='B';
     linkStatus=beginLink();
     return;
   }
@@ -84,14 +84,14 @@ void loop(){
   char range[40]="null",link[128],extra[460]="",frame[760];
   if(lastRadar && millis()-lastRadar<700)
     snprintf(range,sizeof(range),"[%u,%u,%u]",state,moving,still);
-  if(role=='B') thermal::append(extra,sizeof(extra));
+  if(role=='A') thermal::append(extra,sizeof(extra));
   else if(thermal::read()){
     // A slow-starting camera identifies the corner station. Restart to switch
     // the Wi-Fi driver from sender to receiver before publishing that role.
     ESP.restart();
   }
   appendLink(link,sizeof(link));
-  snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"%c\",\"boot\":%lu,\"seq\":%lu,\"radar\":%s%s%s}",role,(unsigned long)bootId,(unsigned long)sequence++,range,link,extra);
+  snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"%c\",\"boot\":%lu,\"rolesVersion\":2,\"seq\":%lu,\"radar\":%s%s%s}",role,(unsigned long)bootId,(unsigned long)sequence++,range,link,extra);
   Serial.println(frame);
   if(WiFi.status()==WL_CONNECTED && telemetry.beginPacket(WiFi.gatewayIP(),42110)){
     telemetry.write((const uint8_t*)frame,strlen(frame));telemetry.endPacket();

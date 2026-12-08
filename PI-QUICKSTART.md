@@ -61,7 +61,7 @@ Open **Room setup → Test room tracking** on the operator dashboard. Select a c
 
 For a seated-reference trial select **Seated → standing → seated**. Follow the countdown to spend five seconds seated, five standing and ten back in the same chair. **Replay simulated descent** runs the detector on example signals. **Save sensor trace** exports a completed trial. After recording a live overview video, its separate **Save sensor trace** button exports a matching JSON. Use `node tools/assess-transfer.cjs <trace.json>` to replay a trace that began with five seconds seated. No deliberate fall is needed.
 
-**Room setup → Thermal orientation** shows the live station B image. Raise a hand within view. If the warm spot travels down, select **Flip 180°** and check again. Use the 90° control for sideways motion. Rotation is saved for this layout. Set it before recording or calibrating and export a fresh room profile to carry a confirmed rotation to another host.
+**Room setup → Thermal orientation** shows the live station A image. Raise a hand within view. If the warm spot travels down, select **Flip 180°** and check again. Use the 90° control for sideways motion. Rotation is saved for this layout. Set it before recording or calibrating and export a fresh room profile to carry a confirmed rotation to another host.
 
 ## Build a private kit from this repository
 

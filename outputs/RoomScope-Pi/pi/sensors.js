@@ -66,7 +66,7 @@ class RoomSensors extends HTMLElement {
     this.raster.width=this.raster.height=64;
     this.rasterCtx=this.raster.getContext('2d');
     this.image=this.rasterCtx.createImageData(64,64);
-    // Camera at station B is mounted 90° clockwise. Three clockwise turns undo that roll.
+    // Camera at station A is mounted 90° clockwise. Three clockwise turns undo that roll.
     this.turn=3;
     this.defaultMirror=this.hasAttribute('mirror-view');
     this.mirrorView=this.defaultMirror;
@@ -185,7 +185,7 @@ class RoomSensors extends HTMLElement {
     const count=k=>this.coverage.filter(r=>r[k]).length;
     this.coverageSummary='Last '+this.coverage.length+' observed seconds · station online '+count('online')+' · still target '+count('still')+' · heart '+count('heart')+' · breathing '+count('breath');
     let status='Waiting for bedside data';
-    if(!v && s.bedside) status='Bedside ESP32 connected · firmware has no C1001 data. Install Board A with Bedside.command.';
+    if(!v && s.bedside) status='Bedside ESP32 connected · firmware has no C1001 data. Check the dedicated bedside station C.';
     if(v){
       if(!v.online){
         if(!Number.isInteger(v.requests)) status='C1001 has sent no recent valid packets';

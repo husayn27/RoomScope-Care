@@ -170,7 +170,7 @@ class ActivityLab extends HTMLElement {
     this.lastTime=now;this.activityCheck=null;this.burst=null;
     const recent=st=>!simulation&&st?.port&&now-st.t<=750?st.sensorFrame:null;
     const a=recent(A),b=recent(B),c=recent(C)?.vitals;
-    const q=b?.thermal?.qC;
+    const q=a?.thermal?.qC;
     const rA=Array.isArray(a?.radar),rB=Array.isArray(b?.radar);
     const vital=!!c?.online&&c.mode===2,thermal=Array.isArray(q)&&q.length===64;
     const wireless=!simulation&&w&&now-w.t<=700&&w.error===0&&w.pairs>=3&&Number.isFinite(w.change)?w.change:null;
@@ -191,7 +191,7 @@ class ActivityLab extends HTMLElement {
       }
       this.partialStream??=new PartialFusion.Stream();
       const rows=this.partialStream.update(now,{a:a?.radar,b:b?.radar,q,c:c?.online?[c.presence,c.motion,-1,-1]:null},
-        {a:A.t,b:B.t,q:B.t,c:C.t},layout);
+        {a:A.t,b:B.t,q:A.t,c:C.t},layout);
       if(rows.length===8&&(pilot.settings.calibrated||pilot.settings.temporal||!sync||!fresh||!this.engine.valid(input)||this.buffer.length<7||clips.length||this.result?.model.wifi&&wireless===null))
         this.partial=PartialFusion.predict(this.partialModel,rows);
     }else this.partialStream=null;
@@ -230,7 +230,7 @@ class ActivityLab extends HTMLElement {
       this.referenceModel=this.result;
     }
     if(this.reference){
-      this.burst=B.burstLayout===layout&&now-B.t<=350?B.burst:null;
+      this.burst=A.burstLayout===layout&&now-A.t<=350?A.burst:null;
       this.activityCheck=ActivityCheck.assess(this.reference,this.engine.encode(this.buffer),pred,this.buffer,
         {probabilities:prob,turn:this.thermalTurn,burst:this.burst});
 

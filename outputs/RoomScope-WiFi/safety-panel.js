@@ -132,8 +132,8 @@ class SafetyPanel{
     if(s.vitals)this.bedsideStatus.textContent=!c?'Station C · waiting for USB frames':
       (Number.isInteger(v?.heartRaw)?'Station C · raw firmware confirmed':'Station C · legacy telemetry')+
       (v?.online?' · C1001 responding':' · waiting for C1001');
-    const row={q:b?.thermal?.qC??null,a:a?.radar??null,b:b?.radar??null,c:v?.online?[v.presence,v.motion,v.heart,v.breath]:null,
-      w:b?.link?.error===0&&b.link.pairs>=3?b.link.change:null};
+    const row={q:a?.thermal?.qC??null,a:a?.radar??null,b:b?.radar??null,c:v?.online?[v.presence,v.motion,v.heart,v.breath]:null,
+      w:a?.link?.error===0&&a.link.pairs>=3?a.link.change:null};
     this.plan=ctx.plan;this.layout=ctx.lab.layout;this.turn=ctx.turn;
     this.vitalStates={};
     const bedsideEligible=s.vitals && !ctx.paused && !ctx.empty && ctx.bedside && v?.online && v.mode===2 && v.motion===1 && v.presence===1;
@@ -239,7 +239,7 @@ class SafetyPanel{
       if(this.alertEngine.retireDashboardAlerts(Date.now()))this.persistAlerts();
     }
     const now=Date.now(),engine=this.alertEngine;
-    const online={A:!!frames[0]?.radar,B:!!frames[1]?.radar,Thermal:Array.isArray(frames[1]?.thermal?.qC),C:!!frames[2]?.vitals?.online};
+    const online={A:!!frames[0]?.radar,B:!!frames[1]?.radar,Thermal:Array.isArray(frames[0]?.thermal?.qC),C:!!frames[2]?.vitals?.online};
     const changes=s.alerts?engine.update(now,{...result,paused:ctx.paused,empty:ctx.empty,
       occupied:obs.heat===true&&obs.radar,zone:obs.zone,moving:obs.moving,online,vitals:this.vitalStates,
       detail:['Thermal region',obs.shapes,'radar ranges (m)',obs.ranges,'bed zone',obs.zone]},s):[];

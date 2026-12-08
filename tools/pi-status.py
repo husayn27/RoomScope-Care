@@ -12,11 +12,11 @@ try:
 except (URLError,TimeoutError) as e:
     sys.exit(f"Local receiver unavailable: {e}")
 ready=True
-for role,name in zip("ABC",("room radar","thermal and radar","bedside radar")):
+for role,name in zip("ABC",("thermal and radar","room radar","bedside radar")):
     item=frames[role]
     f=item["frame"] if item else {}
     ok=isinstance(f.get("radar"),list) if role in "AB" else bool((f.get("vitals") or {}).get("online"))
-    if role=="B":
+    if role=="A":
         q=(f.get("thermal") or {}).get("qC")
         ok=ok and isinstance(q,list) and len(q)==64
     ready=ready and ok

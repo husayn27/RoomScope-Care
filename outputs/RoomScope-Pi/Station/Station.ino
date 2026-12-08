@@ -26,7 +26,7 @@ void loop(){
 WiFiUDP telemetry;
 uint32_t bootId, sequence, lastTick;
 
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
 static constexpr int radarRxPin=16;
 static constexpr unsigned radarBaud=256000;
 static uint32_t serialBytes;
@@ -37,7 +37,7 @@ static void startRadarReceiver(){
 #endif
 void setup(){
   Serial.begin(115200); radar.setRxBufferSize(2048);
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
   startRadarReceiver();
 #else
   radar.begin(256000,SERIAL_8N1,16,17);
@@ -58,7 +58,7 @@ void loop(){
   pollLink();
   while(radar.available()){
     ingest(radar.read());
-#ifdef ROOMSCOPE_REPAIR_B
+#ifdef ROOMSCOPE_THERMAL_RX
     serialBytes++;
 #endif
   }
@@ -73,8 +73,8 @@ void loop(){
 #else
   thermal::append(extra,sizeof(extra));
 #endif
-  snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"%s\",\"boot\":%lu,\"seq\":%lu,\"radar\":%s%s%s}",ROOMSCOPE_TX?"A":"B",(unsigned long)bootId,(unsigned long)sequence++,reading,link,extra);
-#ifdef ROOMSCOPE_REPAIR_B
+  snprintf(frame,sizeof(frame),"{\"station\":\"roomscope1\",\"id\":\"%s\",\"boot\":%lu,\"rolesVersion\":2,\"seq\":%lu,\"radar\":%s%s%s}",ROOMSCOPE_TX?"B":"A",(unsigned long)bootId,(unsigned long)sequence++,reading,link,extra);
+#ifdef ROOMSCOPE_THERMAL_RX
   size_t length=strlen(frame);
   if(length && frame[length-1]=='}')
     snprintf(frame+length-1,sizeof(frame)-length+1,",\"rxPin\":%d,\"baud\":%u,\"rxBytes\":%lu,\"sda\":%d,\"scl\":%d}",radarRxPin,radarBaud,(unsigned long)serialBytes,thermal::sda,thermal::scl);

@@ -43,9 +43,12 @@ async function resumePair(){
 }
 function reportedId(f){
  if(f?.station!=='roomscope1')return null;
- if(['A','B','C'].includes(f.id))return f.id;
- if(f.id==null)return f.link?.role==='tx'?'A':f.link?.role==='rx'?'B':null;
- return null;
+ if(f.id==='C')return 'C';
+ const id=f.link?.role==='rx'?'A':f.link?.role==='tx'?'B':null;
+ if(!id)return null;
+ if(f.rolesVersion===2)return f.id===id?id:null;
+ if(f.rolesVersion!=null && f.rolesVersion!==1)return null;
+ return f.id==null||f.id===(id==='A'?'B':'A')?id:null;
 }
 const fieldIds=['w','h','ay','bx'];
 const settingsKey='roomscope.right-top.calibration.v1';
@@ -262,7 +265,7 @@ function wifiPanel(now){
  }
  el('linkstate').textContent=baselineSince!==null?'Recording quiet reference…':state;
  el('linkdetail').textContent=linkSample&&now-linkSample.t<700?
-  (typeof linkSample.peer==='boolean'?(linkSample.peer?'A heard · ':'No recent A broadcast · '):'')+'Packet pairs '+linkSample.pairs+' · channel change '+(linkSample.change??'—')+' dB · driver '+linkSample.error:'Waiting for fresh receiver packets';
+  (typeof linkSample.peer==='boolean'?(linkSample.peer?'B heard · ':'No recent B broadcast · '):'')+'Packet pairs '+linkSample.pairs+' · channel change '+(linkSample.change??'—')+' dB · driver '+linkSample.error:'Waiting for fresh receiver packets';
  el('quiet').disabled=demo||state==='unavailable'||baselineSince!==null;
  el('trial').disabled=demo||!['quiet','motion'].includes(state)||!!trial;
  return state
@@ -300,7 +303,8 @@ el('download').onclick=()=>{
 function receive(st,f,now=performance.now()){
  if(f.station!=='roomscope1')return;
  const id=reportedId(f);
- if(id && id!==st.id){st.status='Board identifies as '+id+' · reconnect';st.t=-Infinity;st.d=null;return}
+ if(!id || id!==st.id){st.status='Board identifies as '+id+' · reconnect';st.t=-Infinity;st.d=null;return}
+ if(id!=='C'&&f.rolesVersion!==2)f={...f,id,rolesVersion:2};
  if(st===heartStation){
   if(f.id!=='C'||typeof f.vitals?.online!=='boolean'){st.status='Select the dedicated heart board';st.t=-Infinity;return}
   if(st.sensorFrame?.boot!==f.boot || !f.vitals.online || f.vitals.mode!==2 ||
@@ -309,14 +313,14 @@ function receive(st,f,now=performance.now()){
  }
  if(f.id==='C'){st.status='Connect this board using Connect C';st.t=-Infinity;return}
  const r=f.radar;if(r!==null&&(!Array.isArray(r)||r.length!==3||!r.every(Number.isInteger)||r[0]<0||r[0]>3))return;
- if(st.id==='B'){
-  const a=devices[0],q=f.thermal?.qC,key=profileKey();
-  if(!st.burst||st.burstLayout!==key||st.sensorFrame?.boot!==f.boot||a.sensorFrame?.boot!==st.burstAnchorBoot||
+ if(st.id==='A'){
+  const peer=devices[1],q=f.thermal?.qC,key=profileKey();
+  if(!st.burst||st.burstLayout!==key||st.sensorFrame?.boot!==f.boot||peer.sensorFrame?.boot!==st.burstAnchorBoot||
      !Number.isInteger(f.seq)||f.seq!==st.sensorFrame?.seq+1||now-st.t>350)st.burst=[];
-  st.burstLayout=key;st.burstAnchorBoot=a.sensorFrame?.boot;
-  if(!demo&&a.port&&now-a.t<=275&&Array.isArray(a.sensorFrame?.radar)&&r&&
+  st.burstLayout=key;st.burstAnchorBoot=peer.sensorFrame?.boot;
+  if(!demo&&peer.port&&now-peer.t<=275&&Array.isArray(peer.sensorFrame?.radar)&&r&&
      Array.isArray(q)&&q.length===64&&q.every(v=>Number.isInteger(v)&&v>=-2048&&v<=2047)){
-    st.burst.push({q,a:a.sensorFrame.radar,b:r,t:now});
+    st.burst.push({q,a:r,b:peer.sensorFrame.radar,t:now});
     if(st.burst.length>14)st.burst.shift();
   }else st.burst=[];
   if(!st.radarHistory || st.sensorFrame?.boot!==f.boot || now-st.t>2000)st.radarHistory=[];
@@ -570,7 +574,7 @@ function observeOccupancy(now){
  if(a.t===occupancyLastA||b.t===occupancyLastB)return;
  occupancyLastA=a.t;occupancyLastB=b.t;
  const v=recent(heartStation)?heartStation.sensorFrame?.vitals:null;
- const row={q:b.sensorFrame?.thermal?.qC,a:a.sensorFrame?.radar,b:b.sensorFrame?.radar,
+ const row={q:a.sensorFrame?.thermal?.qC,a:a.sensorFrame?.radar,b:b.sensorFrame?.radar,
    distanceToC:RoomPlan.error(plan())?null:['A','B'].map(id=>RoomPlan.distance(stationPoint(id),stationPoint('C'))),
    c:v?.online&&v.mode===2?{presence:v.presence,motion:v.motion,hasRate:(v.heart>=60&&v.heart<=100)||(v.breath>=10&&v.breath<=25)}:null,wifiMotion:linkState(now)==='motion'};
  const ev=RoomOccupancy.evidence(row,occupancyProfile,turn),before=occupancy.paused;
@@ -588,17 +592,17 @@ function render(){
  if(streams.size)showPorts();
  const paused=occupancy.paused && !demo;
  const liveFrames=devices.filter(st=>st.port && !demo && performance.now()-st.t<=1200).map(st=>st.sensorFrame);
- const receiver=devices[1], history=receiver.radarHistory, health=el('radarHealth');
+ const receiver=devices[0], history=receiver.radarHistory, health=el('radarHealth');
  if(!demo && receiver.port && performance.now()-receiver.t<1200 && history?.length){
   const valid=history.reduce((n,h)=>n+Number(h.valid),0), f=receiver.sensorFrame;
   const seconds=Math.round((history.at(-1).t-history[0].t)/1000);
   const uart=Number.isInteger(f.rxBytes)?' · GPIO'+f.rxPin+' at '+f.baud+' baud · '+(f.rxBytes-history[0].bytes)+' UART bytes in window':'';
-  health.textContent='B radar · '+valid+'/'+history.length+' station reports with recent valid radar data over '+seconds+' s'+uart;
+  health.textContent='A radar · '+valid+'/'+history.length+' station reports with recent valid radar data over '+seconds+' s'+uart;
  }else health.textContent='';
  const corner=liveFrames.find(f=>Array.isArray(f?.thermal?.qC) && f.thermal.qC.length===64) ||
-   liveFrames.find(f=>f?.id==='B'||f?.link?.role==='rx') || liveFrames.find(f=>f?.thermal);
+   liveFrames.find(f=>reportedId(f)==='A') || liveFrames.find(f=>f?.thermal);
  const bedside=liveFrames.find(f=>f?.vitals && f!==corner) ||
-   liveFrames.find(f=>f && f!==corner && (f.id==='A'||f.link?.role==='tx'||corner));
+   liveFrames.find(f=>f && f!==corner && (reportedId(f)==='B'||corner));
  const cFresh=heartStation.port && performance.now()-heartStation.t<=1200;
  el('sc').textContent=heartStation.status==='Heart sensor connected'&&!cFresh?'Waiting for fresh heart data':heartStation.status;
  const heartBoard=(dedicatedHeart||heartStation.port)?heartStation:devices.find(st=>bedside && st.sensorFrame===bedside);

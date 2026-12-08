@@ -13,7 +13,7 @@ class RoomCare extends HTMLElement {
     <section class="c-card c-thermal"><canvas width="90" height="90" data-k="heat" aria-label="Live thermal view"></canvas><div><h3>Thermal view</h3><p data-k="thermal"></p><small>64 measured surface temperatures</small></div></section>
     </div></div></section>
     <section data-view="setup" hidden><div class="c-heading"><h1>Room setup</h1></div><form class="c-card c-setup" data-k="form">
-    <h2>Room dimensions</h2><p class="c-note">Look down on the room as shown on the map. In the standard installation, the single room radar is on the top wall and the thermal camera is on the right wall.</p>
+    <h2>Room dimensions</h2><p class="c-note">Look down on the room as shown on the map. In the standard installation, the top-wall station has the thermal camera and radar, and the right-wall station has radar only.</p>
     <div class="c-fields"><label>Width along the top wall (m)<input type="number" name="width" required step="any" min=".001" max="100"></label><label>Depth along the right wall (m)<input type="number" name="depth" required step="any" min=".001" max="100"></label></div>
     <section class="c-placement"><h2>Sensor placement</h2><p>Match each ESP32 to its attached sensors. Choose its wall and enter the measured distance along that wall to the centre of the sensor.</p>
     <div class="c-install"><div class="c-mounts">${RoomPlan.ids.map(id=>{
@@ -27,7 +27,7 @@ class RoomCare extends HTMLElement {
     <canvas data-k="preview" class="c-preview" width="680" height="400" aria-label="Top-down room plan with station A, B and C at their entered wall positions"></canvas>
     <p data-k="planIssue" role="status"></p></div></div></section>
     <div class="c-actions"><button class="c-primary" type="submit">Save room layout</button><button type="button" data-k="mark" ${this.research?'':'hidden'}>Verify at a floor mark</button></div><p data-k="saved" role="status"></p></form>
-    <details class="c-card c-setup" data-k="orientation"><summary>Thermal orientation</summary><p>Face station B and lift a warm hand upward in its view. The warm spot should move toward the top of this image.</p>
+    <details class="c-card c-setup" data-k="orientation"><summary>Thermal orientation</summary><p>Face station A and lift a warm hand upward in its view. The warm spot should move toward the top of this image.</p>
     <canvas width="192" height="192" data-k="orientHeat" aria-label="Live thermal orientation preview"></canvas>
     <div class="c-actions"><button type="button" data-k="rotateHeat">Rotate 90° clockwise</button><button type="button" data-k="flipHeat">Flip 180°</button><button type="button" data-k="mirrorHeat" aria-pressed="false">Mirror left/right</button></div><p data-k="orientStatus" role="status"></p></details>
     <section class="c-card c-setup" ${this.research?'':'hidden'}><h2>Station connections</h2><div class="c-actions">${['A','B','C'].map(k=>'<button type="button" data-station="'+k+'">Connect '+k+'</button>').join('')}</div><p data-k="connectionStatus"></p><small data-k="bedsideCoverage"></small></section>

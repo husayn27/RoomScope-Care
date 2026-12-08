@@ -27,7 +27,7 @@ The first check runs a four-second window through the frozen classifier and veri
 
 | Station in the tested room | Measurement | Contribution |
 | --- | --- | --- |
-| A · top wall | LD2410C radar, AMG8833 thermal array and A–B Wi-Fi link | Second range, 8×8 surface temperatures and supplementary motion evidence |
+| A · top wall | LD2410C radar, AMG8833 thermal array and A–B Wi-Fi link | Radar range, 8×8 surface temperatures and supplementary motion evidence |
 | B · right wall | LD2410C radar | Moving and stationary target ranges |
 | C · left wall, aimed at the bed or chair | C1001 bedside radar in sleep mode | Presence, motion and intermittent heart-rate and breathing estimates |
 

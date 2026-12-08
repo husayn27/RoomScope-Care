@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 SIZE = 4 * 1024 * 1024
 CHUNK = 512 * 1024
 BACKUP_BAUDS = (230400, 115200, 57600)
-ROLE_NAMES = {"A": "LD2410C radar", "B": "AMG8833 thermal station", "C": "C1001 bedside station"}
+ROLE_NAMES = {"B": "LD2410C radar", "A": "AMG8833 thermal station", "C": "C1001 bedside station"}
 
 
 def flash(tool, port, *args, capture=False, baud=115200):
@@ -65,6 +65,9 @@ def report(port, *, discover=False, receiver_test=False, activity_test=False):
                 if not isinstance(f, dict) or f.get("station") != "roomscope1":
                     continue
                 role = f.get("id")
+                # Original radio firmware used the opposite letters.
+                if "rolesVersion" not in f and role in ("A", "B"):
+                    role = {"tx": "B", "rx": "A"}.get((f.get("link") or {}).get("role"), role)
                 if discover:
                     if role in ROLE_NAMES:
                         return role, "Station identified"
@@ -79,8 +82,8 @@ def report(port, *, discover=False, receiver_test=False, activity_test=False):
                     if role=="C" and v.get("activityVersion")==1 and v.get("online") and v.get("mode")==2:
                         return role, "Verified C1001 sleep-mode activity firmware on station C."
                     continue
-                if receiver_test and role != "B":
-                    last = f"Expected receiver B, last station ID was {role}."
+                if receiver_test and role != "A":
+                    last = f"Expected receiver A, last station ID was {role}."
                     continue
                 if activity_test:
                     v = f.get("vitals") or {}
@@ -88,7 +91,7 @@ def report(port, *, discover=False, receiver_test=False, activity_test=False):
                     if role=="C" and v.get("activityVersion")==1 and v.get("online") and v.get("mode")==2:
                         return role, "Verified C1001 sleep-mode activity firmware on station C."
                     continue
-                if receiver_test and role == "B":
+                if receiver_test and role == "A":
                     seen.add("USB telemetry")
                     if isinstance(f.get("radar"), list):
                         seen.add("radar frames")
@@ -98,10 +101,10 @@ def report(port, *, discover=False, receiver_test=False, activity_test=False):
                     if "rxBytes" in f:
                         receiver_diag = f"Radar bytes received: {f['rxBytes']}. Last UART setting: GPIO{f.get('rxPin')} at {f.get('baud')} baud. Last I2C setting: SDA {f.get('sda')}, SCL {f.get('scl')}."
                     if link.get("role") == "rx" and link.get("error") == 0 and (link.get("peer") is True or (link.get("pairs") or 0) > 0):
-                        seen.add("Wi-Fi packets from A")
+                        seen.add("Wi-Fi packets from B")
                     last = "Verified: " + ", ".join(sorted(seen))
                     if len(seen) == 4:
-                        return "B", last
+                        return "A", last
                     continue
                 if role == "?" or role not in ROLE_NAMES:
                     last = "No recognized sensor reply on the configured pins"
@@ -111,15 +114,15 @@ def report(port, *, discover=False, receiver_test=False, activity_test=False):
                     last = "C · " + str(v.get("stage", "Initializing C1001"))
                     if v.get("online"):
                         return role, "C1001 responding"
-                elif role == "A" and isinstance(f.get("radar"), list):
+                elif role == "B" and isinstance(f.get("radar"), list):
                     return role, "LD2410C frames received"
-                elif role == "B":
+                elif role == "A":
                     q = (f.get("thermal") or {}).get("qC") or []
-                    last = f"B · {len(q)} thermal pixels, radar {'online' if f.get('radar') is not None else 'waiting'}"
+                    last = f"A · {len(q)} thermal pixels, radar {'online' if f.get('radar') is not None else 'waiting'}"
                     if len(q) == 64 and isinstance(f.get("radar"), list):
                         return role, "64 thermal pixels and LD2410C frames received"
         if receiver_test and seen:
-            missing = {"USB telemetry", "radar frames", "64 thermal pixels", "Wi-Fi packets from A"} - seen
+            missing = {"USB telemetry", "radar frames", "64 thermal pixels", "Wi-Fi packets from B"} - seen
             last += ". Still waiting for: " + ", ".join(sorted(missing))
         return None, (last + " " + receiver_diag).strip()
     finally:

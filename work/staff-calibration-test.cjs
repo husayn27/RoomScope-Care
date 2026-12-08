@@ -6,8 +6,9 @@ const fusion = require(dir + 'fusion-model.js')();
 const partial = require(dir + 'partial.js');
 
 const plan = require(dir + 'room-plan.js');
-assert.match(plan.kits.A.parts,/LD2410C/);
-assert.match(plan.kits.B.parts,/AMG8833.*LD2410C/);
+assert.match(plan.kits.A.parts,/AMG8833.*LD2410C/);
+assert.match(plan.kits.B.parts,/one LD2410C/);
+assert.doesNotMatch(plan.kits.B.parts,/AMG8833/);
 assert.match(plan.kits.C.parts,/C1001/);
 for (const [wall,corner,dir,axis] of [
   ['top','top-right','left','width'],['right','top-right','down','depth'],

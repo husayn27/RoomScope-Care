@@ -40,7 +40,7 @@ class StaffGuide{
     if(c.stations.some(st=>!st.port||c.now-st.t>1200))return 'Waiting for fresh readings from all three stations.';
     if(!c.stations[2].sensorFrame?.vitals?.online||c.stations[2].sensorFrame?.vitals?.mode!==2)return 'The bedside station must be online in sleep mode.';
     if(c.stations.some((s,i)=>i<2&&!Array.isArray(s.sensorFrame?.radar)))return 'Waiting for both room radars.';
-    if(!Array.isArray(c.stations[1].sensorFrame?.thermal?.qC))return 'Waiting for the thermal sensor.';
+    if(!Array.isArray(c.stations[0].sensorFrame?.thermal?.qC))return 'Waiting for the thermal sensor.';
     if(c.paused)return 'Wait for the visitor pause to clear, then retry this step with one staff member.';
     return '';
   }

@@ -165,7 +165,7 @@ class TrackingCheckPanel {
       const result=TrackingCheck.replayDescent();
       exampleResult.textContent='Synthetic example · '+result.detail+(result.eventMs!=null?' Event time '+(result.eventMs/1000).toFixed(1)+' s.':'');
     };
-    const cues={floor:'Lie comfortably on a mat in view of station B',chair:'Sit normally in the nearby chair',empty:'Leave the room',check:'Choose the floor or chair position yourself'};
+    const cues={floor:'Lie comfortably on a mat in view of station A',chair:'Sit normally in the nearby chair',empty:'Leave the room',check:'Choose the floor or chair position yourself'};
     this.action.onchange=()=>{
       const cue=this.action.value.startsWith('posture-')&&cues[this.action.value.slice(8)];
       if(this.action.value==='controlled-lower'){this.status.textContent='Stand beside the bed. After the five-second standing cue, sit on the bed and lie down at your normal pace. No drop or impact.';return}

@@ -136,7 +136,16 @@ class Tracker:
                     return
             self.frames["C"] = now, frame
             return
-        if key not in ("A","B") or not isinstance(link,dict) or link.get("role") != ("tx" if key=="A" else "rx"):
+        if key not in ("A", "B") or not isinstance(link, dict):
+            return
+        version = frame.get("rolesVersion", 1)
+        if version not in (1, 2):
+            return
+        # Normalize older ESP32 packets once, before indexing frames or radar history.
+        if version == 1:
+            key = "B" if key == "A" else "A"
+            frame = dict(frame, id=key, rolesVersion=2)
+        if link.get("role") != ("rx" if key == "A" else "tx"):
             return
         if any(type(frame.get(k)) is not int or not 0 <= frame[k] <= 0xffffffff for k in ("seq","boot")):
             return
@@ -147,11 +156,11 @@ class Tracker:
         if not self.boards[key].update(frame, now):
             return
         self.frames[key] = now, frame
-        if key=="A":
+        if key=="B":
             v=frame.get("vitals")
             self.vitals=v if isinstance(v,dict) and type(v.get("online")) is bool and all(
                 type(v.get(k)) is int for k in ("mode","presence","motion","heart","breath","frames")) else None
-        if key=="B":
+        if key=="A":
             t=frame.get("thermal")
             self.thermal=None
             if isinstance(t,dict) and type(t.get("address")) is int and t["address"] in (0,104,105):
@@ -216,12 +225,12 @@ class Tracker:
                 self.point,self.point_time=p,t
         else:
             self.point,self.point_time=None,-math.inf
-        corner=now-self.boards["B"].t<=1.2
+        corner=now-self.boards["A"].t<=1.2
         return dict(stationCOnline=self.raw_frames(now)["C"] is not None,
                     thermal=self.thermal if corner else None, corner=corner,
-                    boot=self.boards["B"].boot,seq=self.boards["B"].seq,
-                    heartBoot=self.boards["A"].boot,heartReport=self.boards["A"].seq,
-                    vitals=self.vitals if now-self.boards["A"].t<=1.2 else None,room=self.room, ranges=ranges, bands=[s.band for s in stations], paired=paired,
+                    boot=self.boards["A"].boot,seq=self.boards["A"].seq,
+                    heartBoot=self.boards["B"].boot,heartReport=self.boards["B"].seq,
+                    vitals=self.vitals if now-self.boards["B"].t<=1.2 else None,room=self.room, ranges=ranges, bands=[s.band for s in stations], paired=paired,
                     candidates=points, point=self.point, statuses=statuses, wifi=link_state,
                     pairs=self.link[2] if link_state!="Unavailable" else 0,
                     note=self.note if self.start is None else f"Learning quiet reference · {len(self.baseline)} usable reports",

@@ -15,8 +15,8 @@ svc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(svc)
 def frame(role, **payload):
     return dict(station="roomscope1", id=role, boot=1, **payload)
-a = frame("A", seq=1, radar=[2,0,120], link={"role":"tx"})
-b = frame("B", seq=1, radar=[2,0,180], link={"role":"rx"}, thermal={"address":105,"qC":[84]*64})
+a = frame("A", rolesVersion=2, seq=1, radar=[2,0,120], link={"role":"rx"}, thermal={"address":105,"qC":[84]*64})
+b = frame("B", rolesVersion=2, seq=1, radar=[2,0,180], link={"role":"tx"})
 c = frame("C", vitals=dict(online=True, sample=400, mode=2, presence=1, motion=1,
                             heart=80, breath=16, heartAgeMs=10, breathAgeMs=5))
 with socketserver.UDPServer(("127.0.0.1",0),svc.Receiver) as udp, ThreadingHTTPServer(("127.0.0.1",0),svc.Dashboard) as http:
@@ -39,6 +39,20 @@ with socketserver.UDPServer(("127.0.0.1",0),svc.Receiver) as udp, ThreadingHTTPS
             time.sleep(.02)
         assert [s[k]["frame"] for k in "ABC"]==[a,b,c]
         assert json.loads(get("/api/state"))["ranges"]==[1.8,1.2]
+        assert json.loads(get("/api/state"))["thermal"] == a["thermal"]
+        # Older firmware labels the same camera RX as B and radar TX as A.
+        for current, old_id in [(a,"B"), (b,"A")]:
+            old_frame = dict(current, id=old_id, seq=2)
+            del old_frame["rolesVersion"]
+            client.sendto(json.dumps(old_frame).encode(),udp.server_address)
+        deadline = time.monotonic()+1
+        while True:
+            latest = json.loads(get("/api/frames"))
+            if all(latest[k]["frame"]["seq"] == 2 for k in "AB"): break
+            assert time.monotonic() < deadline
+            time.sleep(.01)
+        assert latest["A"]["frame"] == dict(a, seq=2)
+        assert latest["B"]["frame"] == dict(b, seq=2)
         older = dict(c,vitals=dict(c["vitals"],sample=200))
         client.sendto(json.dumps(older).encode(),udp.server_address)
         client.sendto(b'{"station":"roomscope1","id":"C","extra":1e500}',udp.server_address)
