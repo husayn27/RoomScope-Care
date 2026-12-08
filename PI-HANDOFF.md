@@ -4,11 +4,13 @@ The Raspberry Pi 5 hosts the receiver, activity inference and phone dashboard. F
 
 ## Hardware and station identities
 
-| Role in this room | Sensors and data pins on classic ESP-WROOM-32 | Firmware build |
+| Physical station | Sensors and data pins on classic ESP-WROOM-32 | Firmware build |
 | --- | --- | --- |
-| A, top wall | LD2410C TX → GPIO16 (RX2); read at 256000 baud | A, auto-discovery with radar only |
-| B, right wall | LD2410C TX → GPIO16; AMG8833 SDA → GPIO21, SCL → GPIO22. Sensor addresses 0x69 and 0x68 are probed. | B, dedicated receiver with thermal retry logic |
+| A, top wall | LD2410C TX → GPIO16; AMG8833 SDA → GPIO21, SCL → GPIO22. Sensor addresses 0x69 and 0x68 are probed. | B, dedicated receiver with thermal retry logic |
+| B, right wall | LD2410C TX → GPIO16 (RX2); read at 256000 baud | A, auto-discovery with radar only |
 | C, left wall | C1001 TX → GPIO16 and RX → GPIO17 at 115200 baud. If the installation uses GPIO26/27, select C26. | C or C26, dedicated wireless bedside station |
+
+Build names and dashboard IDs follow the sensor hardware. In Room setup, assign firmware ID B to the top wall (physical A) and ID A to the right wall (physical B). The packet descriptions below use firmware IDs.
 
 Each sensor shares ground with its own ESP32. USB serial uses UART0 at 115200. The room origin is the top-right corner, x increasing leftward and y downward. The saved room is 3.04 × 2.438 m. A is 1.80 m left along the top, B and C are 1.219 m down their respective walls. Thermal display rotation defaults to three clockwise quarter-turns. Recheck orientation after remounting.
 
@@ -37,7 +39,7 @@ For a new installation, match each physical board to its port before uploading. 
 arduino-cli upload --fqbn esp32:esp32:esp32 --port "$PORT" --input-dir build/C outputs/RoomScope-Pi/HeartStation
 ```
 
-Use `build/A` with `AutoStation` for A and `build/B` with `Station` for B. For the GPIO26/27 bedside wiring use `build-firmware.sh C26` and upload from `build/C26`. USB-only C firmware on the existing kit requires the wireless upgrade for untethered use. A and B require matching hotspot credentials. Compiled binaries embed the Wi-Fi key; the repository ignores them.
+Use `build/A` with `AutoStation` for the radar-only board and `build/B` with `Station` for the radar and thermal board. For the GPIO26/27 bedside wiring use `build-firmware.sh C26` and upload from `build/C26`. USB-only C firmware on the existing kit requires the wireless upgrade for untethered use. A and B require matching hotspot credentials. Compiled binaries embed the Wi-Fi key; the repository ignores them.
 
 ## Data contract
 
